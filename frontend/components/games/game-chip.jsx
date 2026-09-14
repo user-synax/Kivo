@@ -1,6 +1,13 @@
 "use client";
 
-import { ChevronRight, Crown, Keyboard, Trophy } from "lucide-react";
+import {
+  Brain,
+  ChevronRight,
+  Crown,
+  Grid3x3,
+  Keyboard,
+  Trophy,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   formatAccuracy,
@@ -26,11 +33,11 @@ import {
 function inviteStatus(game, viewerId) {
   const opponent = (game.players || []).find((p) => p.userId !== viewerId);
   const opponentName = opponent?.displayName || "your opponent";
-  const noun = game?.kind === "chess" ? "Game" : "Race";
+  const noun = game?.kind === "typing" ? "Race" : "Game";
 
   switch (game?.status) {
     case "active":
-      return `${noun} in progress — tap to watch`;
+      return `${noun} in progress — tap to play`;
     case "finished":
     case "cancelled":
       return `${noun} finished`;
@@ -64,11 +71,25 @@ export function GameChip({ game, viewerId }) {
     ? `${meta.label}${roundSuffix} — ${iWon ? "you won" : `${winner?.displayName || "Someone"} won`}`
     : `${meta.label}${roundSuffix}`;
 
-  // A photo finish is the most interesting thing about a result, so it leads the
-  // line — and it is only available when both players have a recorded time.
-  const margin = isResult ? raceMarginMs(game) : null;
+  // A photo finish is the most interesting thing about a typing result, so it
+  // leads the line — and it is only available when both players have a time.
+  // Quiz results lead with the scoreline instead.
+  const margin =
+    isResult && game?.kind === "typing" ? raceMarginMs(game) : null;
+  const quizLine =
+    isResult && game?.kind === "quiz"
+      ? (game.players || [])
+          .map((p) =>
+            Number.isFinite(p?.score)
+              ? `${p.displayName || "Player"} ${p.score}`
+              : null,
+          )
+          .filter(Boolean)
+          .join("–")
+      : null;
   const subtitle = isResult
     ? [
+        quizLine,
         margin != null ? `won by ${formatGap(margin)}` : null,
         Number.isFinite(winner?.wpm) ? formatWpm(winner.wpm) : null,
         Number.isFinite(winner?.accuracy)
@@ -91,6 +112,10 @@ export function GameChip({ game, viewerId }) {
           <Trophy className="h-4 w-4 text-amber-500" />
         ) : game.kind === "chess" ? (
           <Crown className="h-4 w-4" />
+        ) : game.kind === "quiz" ? (
+          <Brain className="h-4 w-4" />
+        ) : game.kind === "tictactoe" ? (
+          <Grid3x3 className="h-4 w-4" />
         ) : (
           <Keyboard className="h-4 w-4" />
         )}

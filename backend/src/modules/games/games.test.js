@@ -40,6 +40,12 @@ describe("inviteGameSchema", () => {
       inviteGameSchema.safeParse({ targetUserId: "abc", kind: "chess" }).success,
     ).toBe(true);
     expect(
+      inviteGameSchema.safeParse({ targetUserId: "abc", kind: "tictactoe" }).success,
+    ).toBe(true);
+    expect(
+      inviteGameSchema.safeParse({ targetUserId: "abc", kind: "quiz" }).success,
+    ).toBe(true);
+    expect(
       inviteGameSchema.safeParse({ targetUserId: "abc", kind: "checkers" }).success,
     ).toBe(false);
   });

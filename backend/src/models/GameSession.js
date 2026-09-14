@@ -10,7 +10,7 @@ import mongoose from "mongoose";
 //
 // MongoDB stays authoritative: every turn/progress/finish write lands here and
 // only then is announced over Socket.IO.
-export const GAME_KINDS = ["typing", "chess"];
+export const GAME_KINDS = ["typing", "chess", "tictactoe", "quiz"];
 
 // Session statuses:
 //   pending   → invite posted, waiting for players / the creator to start
@@ -42,6 +42,8 @@ const gamePlayerSchema = new mongoose.Schema(
     wpm: { type: Number, default: null },
     accuracy: { type: Number, default: null },
     elapsedMs: { type: Number, default: null },
+    // Quiz Duel: correct answers out of QUIZ_QUESTIONS_PER_GAME.
+    score: { type: Number, default: null },
     finishedAt: { type: Date, default: null },
   },
   { _id: false }
@@ -92,6 +94,45 @@ const gameSessionSchema = new mongoose.Schema(
       whiteMs: { type: Number, default: null },
       blackMs: { type: Number, default: null },
       lastMoveAt: { type: Date, default: null },
+      endReason: { type: String, default: null },
+    },
+    // Tic-Tac-Toe payload. Board is 9 cells of "X"/"O"/null; marks are assigned
+    // randomly at activation. No clocks — a 2-day abandonment sweep reaps stalls.
+    tictactoe: {
+      board: { type: [String], default: [] },
+      xUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      oUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      lastMoveAt: { type: Date, default: null },
+      endReason: { type: String, default: null },
+    },
+    // Quiz Duel payload. Questions carry the answer server-side; clients only
+    // ever receive q + options (answers on finished games for review).
+    // Player answers live here so scoring never trusts the client.
+    quiz: {
+      questions: {
+        type: [
+          {
+            q: { type: String, required: true },
+            options: { type: [String], required: true },
+            answer: { type: Number, required: true },
+            _id: false,
+          },
+        ],
+        default: [],
+      },
+      answers: {
+        type: [
+          {
+            userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+            questionIndex: { type: Number, required: true },
+            option: { type: Number, required: true },
+            correct: { type: Boolean, required: true },
+            at: { type: Date, default: Date.now },
+            _id: false,
+          },
+        ],
+        default: [],
+      },
       endReason: { type: String, default: null },
     },
     startedAt: { type: Date, default: null },

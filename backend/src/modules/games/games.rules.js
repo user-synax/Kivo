@@ -279,7 +279,12 @@ export const PASSAGES = [
   "The best ideas rarely arrive on schedule, so it helps to keep a notebook close and your patience closer.",
 ];
 
-const KIND_LABELS = Object.freeze({ typing: "Typing Race", chess: "Chess" });
+const KIND_LABELS = Object.freeze({
+  typing: "Typing Race",
+  chess: "Chess",
+  tictactoe: "Tic-Tac-Toe",
+  quiz: "Quiz Duel",
+});
 
 export function kindLabel(kind) {
   return KIND_LABELS[kind] || "Game";

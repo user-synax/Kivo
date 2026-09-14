@@ -3,10 +3,12 @@
 import {
   ArrowLeft,
   Bot,
+  Brain,
   Crown,
   Flame,
   Gamepad2,
   Gauge,
+  Grid3x3,
   Keyboard,
   Loader2,
   Music,
@@ -23,6 +25,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChessView } from "@/components/games/chess-view";
 import { GameResultFlash } from "@/components/games/game-result-flash";
+import { QuizView } from "@/components/games/quiz-view";
+import { TicTacToeView } from "@/components/games/tictactoe-view";
 import { TypingRaceView } from "@/components/games/typing-race-view";
 import { useSocket } from "@/components/socket-provider";
 import { apiGet, apiPost } from "@/lib/api";
@@ -40,6 +44,8 @@ import {
   isInGame,
   PRACTICE_DIFFICULTIES,
   playerFor,
+  quizEndReasonLabel,
+  tttEndReasonLabel,
 } from "@/lib/games";
 import {
   getSoundPrefs,
@@ -78,6 +84,79 @@ const ARENA_KEYFRAMES = `@keyframes kivo-arena-pulse {
   78% { opacity: 1; }
   100% { opacity: 0; }
 }`;
+
+// Four game spaces — one card per game with its own theme, rules and pace.
+// Picking a space (not a mode toggle) tells every Invite below what to send.
+export const GAME_SPACES = Object.freeze([
+  {
+    id: "typing",
+    label: "Typing Race",
+    tagline: "Type the passage fastest",
+    Icon: Keyboard,
+    meta: "1v1 · ~60s · WPM ≤ 400",
+    rules: [
+      "Same passage, shared clock",
+      "First to finish wins",
+      "Practice vs 3 bots",
+    ],
+    practice: true,
+  },
+  {
+    id: "chess",
+    label: "Chess",
+    tagline: "Outplay them move by move",
+    Icon: Crown,
+    meta: "1v1 · 10 min each · best of 3",
+    rules: [
+      "Random colors, tap to move",
+      "Checkmate, time or resign",
+      "Draws split the series",
+    ],
+    practice: false,
+  },
+  {
+    id: "quiz",
+    label: "Quiz Duel",
+    tagline: "Five questions, fastest brain wins",
+    Icon: Brain,
+    meta: "1v1 · 5 Qs · ties break on time",
+    rules: [
+      "Same 5 questions, in order",
+      "Most correct wins",
+      "Solo run for practice",
+    ],
+    practice: true,
+  },
+  {
+    id: "tictactoe",
+    label: "Tic-Tac-Toe",
+    tagline: "Three in a row wins",
+    Icon: Grid3x3,
+    meta: "1v1 · ~2 min · best of 3",
+    rules: [
+      "X moves first, marks drawn",
+      "Win, draw or resign",
+      "Instant bot in practice",
+    ],
+    practice: true,
+  },
+]);
+
+export function GameIcon({ kind, className = "h-5 w-5" }) {
+  if (kind === "chess") return <Crown className={className} />;
+  if (kind === "quiz") return <Brain className={className} />;
+  if (kind === "tictactoe") return <Grid3x3 className={className} />;
+  return <Keyboard className={className} />;
+}
+
+export function gameResultSubtitle(game) {
+  if (!game || game.status !== "finished") return null;
+  if (game.kind === "chess") return chessEndReasonLabel(game.chess?.endReason);
+  if (game.kind === "quiz") return quizEndReasonLabel(game.quiz?.endReason);
+  if (game.kind === "tictactoe")
+    return tttEndReasonLabel(game.tictactoe?.endReason);
+  return null;
+}
 
 function StatusPill({ tone, children, live }) {
   const styles =
@@ -404,11 +483,15 @@ export function GamesArena() {
       const subtitle =
         payload.kind === "chess"
           ? chessEndReasonLabel(payload.chess?.endReason)
-          : iWon
-            ? "You crossed the line first"
-            : winner
-              ? `${winner.displayName || "Your opponent"} · ${formatWpm(winner.wpm)}`
-              : null;
+          : payload.kind === "quiz"
+            ? quizEndReasonLabel(payload.quiz?.endReason)
+            : payload.kind === "tictactoe"
+              ? tttEndReasonLabel(payload.tictactoe?.endReason)
+              : iWon
+                ? "You crossed the line first"
+                : winner
+                  ? `${winner.displayName || "Your opponent"} · ${formatWpm(winner.wpm)}`
+                  : null;
       setResultFlash({
         key: Date.now(),
         outcome: iWon ? "win" : "lose",
@@ -473,17 +556,22 @@ export function GamesArena() {
     [myGames],
   );
 
-  // Challenge game: typing race or chess. One segmented control above
-  // decides what every Invite button below sends.
-  const [inviteKind, setInviteKind] = useState("typing");
+  // Active game space: every Invite below sends this kind. Spaces are picked
+  // by tapping a game card — not a mode toggle — so the choice is deliberate.
+  const [activeSpace, setActiveSpace] = useState("typing");
+  const activeMeta =
+    GAME_SPACES.find((s) => s.id === activeSpace) || GAME_SPACES[0];
 
   const invite = async (targetUserId, name) => {
     if (!targetUserId || busyId) return;
     setBusyId(targetUserId);
     try {
       playInvite();
-      await apiPost("/api/v1/games/invite", { targetUserId, kind: inviteKind });
-      flash(`Invite sent to ${name || "player"}`);
+      await apiPost("/api/v1/games/invite", {
+        targetUserId,
+        kind: activeSpace,
+      });
+      flash(`${activeMeta.label} invite sent to ${name || "player"}`);
       await refresh();
     } catch (e) {
       flash(e.message || "Could not send the invite");
@@ -546,14 +634,33 @@ export function GamesArena() {
     }
   };
 
-  // Solo practice vs bot: born active server-side, so one tap drops straight
-  // into the race — no invite, no waiting, no empty-arena dead end.
-  const startPractice = async (difficulty) => {
+  // Solo practice: born active server-side, so one tap drops straight into the
+  // game — no invite, no waiting, no empty-arena dead end.
+  const startPractice = async (difficulty, kind = "typing") => {
     if (busyId) return;
-    setBusyId(`practice-${difficulty}`);
+    setBusyId(`practice-${kind}-${difficulty}`);
     try {
       playJoin();
-      const session = await apiPost("/api/v1/games/practice", { difficulty });
+      const session = await apiPost("/api/v1/games/practice", {
+        difficulty,
+        kind,
+      });
+      if (gameIsActive(session)) setRace(session);
+      else await refresh();
+    } catch (e) {
+      playClick();
+      flash(e.message || "Could not start practice");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const startSoloQuiz = async () => {
+    if (busyId) return;
+    setBusyId("practice-quiz-solo");
+    try {
+      playJoin();
+      const session = await apiPost("/api/v1/games/practice", { kind: "quiz" });
       if (gameIsActive(session)) setRace(session);
       else await refresh();
     } catch (e) {
@@ -583,6 +690,20 @@ export function GamesArena() {
       <>
         {race.kind === "chess" ? (
           <ChessView
+            session={race}
+            viewerId={myId}
+            onClose={closeRace}
+            onSession={(updated) => setRace(updated)}
+          />
+        ) : race.kind === "tictactoe" ? (
+          <TicTacToeView
+            session={race}
+            viewerId={myId}
+            onClose={closeRace}
+            onSession={(updated) => setRace(updated)}
+          />
+        ) : race.kind === "quiz" ? (
+          <QuizView
             session={race}
             viewerId={myId}
             onClose={closeRace}
@@ -714,19 +835,19 @@ export function GamesArena() {
             <div className="relative flex flex-col gap-4 md:flex-row md:items-center">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--text-muted)]">
-                  <Zap className="h-3 w-3" /> 1v1 · Typing Race · Live
+                  <Gamepad2 className="h-3 w-3" /> 4 spaces · 1v1 · live
                 </p>
                 <h2
                   className="mt-1 text-[26px] font-semibold leading-[1.05] tracking-tight text-[var(--text-primary)] md:text-[32px]"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
-                  Type fastest.
+                  Pick your space.
                   <br />
                   Win loud.
                 </h2>
                 <p className="mt-1.5 max-w-md text-[13px] leading-snug text-[var(--text-muted)]">
-                  Pick someone below — the invite lands as a chip in your DM,
-                  the race runs here on one shared clock.
+                  Each game lives in its own space — the invite lands as a chip
+                  in your DM, the battle runs here.
                 </p>
                 <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[var(--text-primary)]">
@@ -742,100 +863,209 @@ export function GamesArena() {
               </div>
               <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-3">
                 <span className="flex size-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-primary)]">
-                  <Keyboard className="h-6 w-6" />
+                  <activeMeta.Icon className="h-6 w-6" />
                 </span>
                 <div>
                   <p className="text-[13px] font-bold leading-tight text-[var(--text-primary)]">
-                    First to finish wins
+                    {activeMeta.label}
                   </p>
                   <p className="text-[11px] text-[var(--text-muted)]">
-                    Server clock · WPM ≤ 400
+                    {activeMeta.meta}
                   </p>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Challenge game picker — what every Invite below sends. */}
-          <div
-            role="tablist"
-            aria-label="Challenge game"
-            className="flex items-center gap-1 self-start rounded-full border border-[var(--border)] bg-[var(--bg-surface)] p-1"
-          >
-            {[
-              { id: "typing", label: "Typing Race", Icon: Keyboard },
-              { id: "chess", label: "Chess", Icon: Crown },
-            ].map(({ id, label, Icon }) => {
-              const selected = inviteKind === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => {
-                    playClick();
-                    setInviteKind(id);
-                  }}
-                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12.5px] font-semibold transition-all active:scale-95 ${
-                    selected
-                      ? "bg-white text-black"
-                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+          {/* Game spaces — one themed card per game. Tapping selects the space
+              every Invite below sends. No mode toggle, no bloat. */}
+          <section aria-label="Game spaces">
+            <div className="mb-2.5 flex items-center justify-between">
+              <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
+                <Gamepad2 className="h-3.5 w-3.5" /> Game spaces
+              </h2>
+              <span className="text-[11px] text-[var(--text-muted)]">
+                Pick a space, then challenge
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {GAME_SPACES.map((space, i) => {
+                const selected = activeSpace === space.id;
+                const count = myGames.filter(
+                  (g) =>
+                    g.kind === space.id &&
+                    (g.status === "pending" || g.status === "active"),
+                ).length;
+                return (
+                  <button
+                    key={space.id}
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setActiveSpace(space.id);
+                    }}
+                    aria-pressed={selected}
+                    style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}
+                    className={`t-item-in group flex items-start gap-3 rounded-3xl border p-4 text-left transition-all active:scale-[0.98] ${
+                      selected
+                        ? "border-[var(--accent)]/45 bg-[var(--accent)]/[0.07] shadow-lg"
+                        : "border-[var(--border)] bg-[var(--bg-surface)] hover:border-[var(--text-muted)]/40"
+                    }`}
+                  >
+                    <span
+                      className={`flex size-12 shrink-0 items-center justify-center rounded-2xl border transition-colors ${
+                        selected
+                          ? "border-[var(--accent)]/40 bg-[var(--bg-elevated)] text-[var(--accent)]"
+                          : "border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      }`}
+                    >
+                      <space.Icon className="h-6 w-6" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[15px] font-bold tracking-tight text-[var(--text-primary)]">
+                          {space.label}
+                        </span>
+                        {selected && (
+                          <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white">
+                            Open
+                          </span>
+                        )}
+                        {count > 0 && (
+                          <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold tabular-nums text-emerald-600">
+                            {count} live
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[12px] text-[var(--text-muted)]">
+                        {space.tagline} · {space.meta}
+                      </span>
+                      <span className="mt-2 block space-y-1">
+                        {space.rules.map((rule) => (
+                          <span
+                            key={rule}
+                            className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]"
+                          >
+                            <span className="size-1 shrink-0 rounded-full bg-[var(--text-muted)]/50" />
+                            {rule}
+                          </span>
+                        ))}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {/* Lobby + live board. Sidebar docks right on desktop, stacks below on mobile. */}
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
             <div className="flex min-w-0 flex-col gap-5">
-              {/* Practice — solo vs bot. Flat cards, lucide icons only. */}
+              {/* Practice in the open space — solo, instant start. */}
               <section>
                 <div className="mb-2.5 flex items-center justify-between">
                   <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                    <Bot className="h-3.5 w-3.5" /> Practice
+                    <Bot className="h-3.5 w-3.5" /> Practice ·{" "}
+                    {activeMeta.label}
                   </h2>
                   <span className="text-[11px] text-[var(--text-muted)]">
-                    Solo vs bot · instant start
+                    Solo · instant start
                   </span>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {PRACTICE_DIFFICULTIES.map((d, i) => {
-                    const Icon =
-                      d.id === "easy" ? Gauge : d.id === "hard" ? Flame : Zap;
-                    const busy = busyId === `practice-${d.id}`;
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => startPractice(d.id)}
-                        disabled={Boolean(busyId)}
-                        style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}
-                        className="t-item-in group flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] hover:cursor-pointer p-3 text-left transition-all hover:border-[var(--text-muted)]/40 active:scale-[0.98] disabled:opacity-60"
-                      >
-                        <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
-                          {busy ? (
-                            <Loader2 className="h-5 w-5 animate-spin" />
-                          ) : (
-                            <Icon className="h-5 w-5" />
-                          )}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[13.5px] font-semibold text-[var(--text-primary)]">
-                            {d.label}
+                {activeSpace === "typing" && (
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {PRACTICE_DIFFICULTIES.map((d, i) => {
+                      const Icon =
+                        d.id === "easy" ? Gauge : d.id === "hard" ? Flame : Zap;
+                      const busy = busyId === `practice-typing-${d.id}`;
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => startPractice(d.id, "typing")}
+                          disabled={Boolean(busyId)}
+                          style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}
+                          className="t-item-in group flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] hover:cursor-pointer p-3 text-left transition-all hover:border-[var(--text-muted)]/40 active:scale-[0.98] disabled:opacity-60"
+                        >
+                          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
+                            {busy ? (
+                              <Loader2 className="h-5 w-5 animate-spin" />
+                            ) : (
+                              <Icon className="h-5 w-5" />
+                            )}
                           </span>
-                          <span className="block truncate text-[11px] text-[var(--text-muted)]">
-                            {d.botName} · ~{d.wpm} WPM
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[13.5px] font-semibold text-[var(--text-primary)]">
+                              {d.label}
+                            </span>
+                            <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                              {d.botName} · ~{d.wpm} WPM
+                            </span>
                           </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {activeSpace === "tictactoe" && (
+                  <button
+                    type="button"
+                    onClick={() => startPractice("medium", "tictactoe")}
+                    disabled={Boolean(busyId)}
+                    className="t-item-in flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-3 text-left transition-all hover:border-[var(--text-muted)]/40 active:scale-[0.98] disabled:opacity-60"
+                  >
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
+                      {busyId === "practice-tictactoe-medium" ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <Grid3x3 className="h-5 w-5" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-semibold text-[var(--text-primary)]">
+                        Vs Bot · you are X
+                      </span>
+                      <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                        Instant start · no waiting
+                      </span>
+                    </span>
+                  </button>
+                )}
+                {activeSpace === "quiz" && (
+                  <button
+                    type="button"
+                    onClick={startSoloQuiz}
+                    disabled={Boolean(busyId)}
+                    className="t-item-in flex w-full items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] p-3 text-left transition-all hover:border-[var(--text-muted)]/40 active:scale-[0.98] disabled:opacity-60"
+                  >
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
+                      {busyId === "practice-quiz-solo" ? (
+                        <Loader2 className="h-5 w-5 animate-spin" />
+                      ) : (
+                        <Brain className="h-5 w-5" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-semibold text-[var(--text-primary)]">
+                        Solo run · 5 questions
+                      </span>
+                      <span className="block truncate text-[11px] text-[var(--text-muted)]">
+                        3+ correct counts as a win
+                      </span>
+                    </span>
+                  </button>
+                )}
+                {activeSpace === "chess" && (
+                  <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg-surface)]/50 px-4 py-5 text-center">
+                    <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                      Chess needs a rival
+                    </p>
+                    <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                      Challenge anyone below — colors are drawn, clocks start on
+                      accept.
+                    </p>
+                  </div>
+                )}
               </section>
 
               {/* Your games */}
@@ -862,11 +1092,7 @@ export function GamesArena() {
                           style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}
                         >
                           <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
-                            {game.kind === "chess" ? (
-                              <Crown className="h-5 w-5" />
-                            ) : (
-                              <Keyboard className="h-5 w-5" />
-                            )}
+                            <GameIcon kind={game.kind} />
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="mb-1">
@@ -915,11 +1141,13 @@ export function GamesArena() {
                       const results = gameResults(game);
                       const winner = results[0] || null;
                       const label = active
-                        ? "Racing now"
+                        ? game.kind === "typing"
+                          ? "Racing now"
+                          : "Playing now"
                         : game.status === "finished"
                           ? winner
                             ? `${winner.displayName || "Winner"} won`
-                            : "Finished"
+                            : gameResultSubtitle(game) || "Finished"
                           : awaiting
                             ? `Waiting for ${opponent?.displayName || "opponent"}`
                             : game.status;
@@ -936,25 +1164,27 @@ export function GamesArena() {
                           }}
                         >
                           <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-primary)]">
-                            {game.kind === "chess" ? (
-                              <Crown className="h-5 w-5" />
-                            ) : (
-                              <Keyboard className="h-5 w-5" />
-                            )}
+                            <GameIcon kind={game.kind} />
                           </span>
                           <div className="min-w-0 flex-1">
-                            <div className="mb-1">
+                            <div className="mb-1 flex items-center gap-1.5">
                               <StatusPill
                                 tone={active ? "live" : "waiting"}
                                 live={active}
                               >
                                 {active
-                                  ? game.kind === "chess" &&
-                                    game.chess?.turnUserId === myId
+                                  ? (game.kind === "chess" &&
+                                      game.chess?.turnUserId === myId) ||
+                                    (game.kind === "tictactoe" &&
+                                      String(game.tictactoe?.turnUserId) ===
+                                        String(myId))
                                     ? "Your move"
                                     : "Live"
                                   : "Waiting"}
                               </StatusPill>
+                              <span className="truncate text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--text-muted)]">
+                                {gameKindMeta(game.kind).label}
+                              </span>
                             </div>
                             <p className="truncate text-[13.5px] font-semibold text-[var(--text-primary)]">
                               vs {opponent?.displayName || "Opponent"}
@@ -970,7 +1200,7 @@ export function GamesArena() {
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
                             <ArenaButton
-                              label={active ? "Join live race" : "Open game"}
+                              label={active ? "Join live game" : "Open game"}
                               variant={active ? "primary" : "secondary"}
                               onClick={() => open(game)}
                             >
@@ -994,11 +1224,12 @@ export function GamesArena() {
                 </section>
               )}
 
-              {/* In the arena */}
+              {/* Challenge in the open space */}
               <section>
                 <div className="mb-2.5 flex items-center justify-between">
                   <h2 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--text-muted)]">
-                    <Users className="h-3.5 w-3.5" /> In the arena
+                    <Users className="h-3.5 w-3.5" /> Challenge ·{" "}
+                    {activeMeta.label}
                     {roster.length > 0 && (
                       <span className="ml-1 rounded-full bg-[var(--accent)]/12 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                         {roster.length}
@@ -1006,7 +1237,7 @@ export function GamesArena() {
                     )}
                   </h2>
                   <span className="text-[11px] text-[var(--text-muted)]">
-                    Live right now
+                    Invites send {activeMeta.label}
                   </span>
                 </div>
                 {roster.length === 0 ? (
@@ -1017,7 +1248,7 @@ export function GamesArena() {
                     </p>
                     <p className="mx-auto mt-1 max-w-sm text-[12px] text-[var(--text-muted)]">
                       No one else is here yet. Invite a friend below — it lands
-                      as a chip in your chat and the race starts the moment they
+                      as a chip in your chat and the game starts the moment they
                       accept.
                     </p>
                   </div>
@@ -1033,7 +1264,7 @@ export function GamesArena() {
                           name={m.displayName}
                           username={m.username}
                           online
-                          statusLine="In the arena · ready to race"
+                          statusLine={`In the arena · ${activeMeta.label}`}
                           action={
                             busy ? (
                               <span className="shrink-0 rounded-full bg-[var(--bg-elevated)] px-3 py-2 text-[11px] font-semibold text-[var(--text-muted)]">
@@ -1041,7 +1272,7 @@ export function GamesArena() {
                               </span>
                             ) : (
                               <ArenaButton
-                                label={`Invite ${m.displayName || "player"}`}
+                                label={`Invite ${m.displayName || "player"} to ${activeMeta.label}`}
                                 onClick={() => invite(id, m.displayName)}
                                 disabled={busy}
                                 busy={busyId === id}
@@ -1095,7 +1326,7 @@ export function GamesArena() {
                           online={online}
                           statusLine={
                             online
-                              ? "Online · ready"
+                              ? `Online · ${activeMeta.label}`
                               : "Offline · invite anyway"
                           }
                           action={
@@ -1105,7 +1336,7 @@ export function GamesArena() {
                               </span>
                             ) : (
                               <ArenaButton
-                                label={`Invite ${f.displayName || "friend"}`}
+                                label={`Invite ${f.displayName || "friend"} to ${activeMeta.label}`}
                                 onClick={() => invite(f.id, f.displayName)}
                                 disabled={busy}
                                 busy={busyId === f.id}

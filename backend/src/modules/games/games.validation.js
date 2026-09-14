@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Kivo Games validation. Every body/query is checked server-side — the client is
 // never trusted (same rule as the rest of the API).
-export const GAME_KIND_VALUES = ["typing", "chess"];
+export const GAME_KIND_VALUES = ["typing", "chess", "tictactoe", "quiz"];
 
 // Games start from the arena by inviting a specific player. The backend resolves
 // (or creates) the DM that hosts the chat chip.
@@ -30,6 +30,18 @@ export const chessMoveSchema = z.object({
 
 export const practiceSchema = z.object({
   difficulty: z.enum(PRACTICE_DIFFICULTY_VALUES).optional().default("medium"),
+  kind: z.enum(["typing", "tictactoe", "quiz"]).optional().default("typing"),
+});
+
+// Tic-Tac-Toe: one tap on an empty square 0–8.
+export const tictactoeMoveSchema = z.object({
+  position: z.number().int().min(0).max(8),
+});
+
+// Quiz Duel: answer the current question with one of the 4 options.
+export const quizAnswerSchema = z.object({
+  questionIndex: z.number().int().min(0).max(20),
+  optionIndex: z.number().int().min(0).max(3),
 });
 
 // A finisher reports how accurate they were and how long it took. WPM is derived

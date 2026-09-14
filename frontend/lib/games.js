@@ -18,7 +18,8 @@ export function getCountdownMs(game) {
 export const RACE_DANGER_PCT = 80;
 
 // No emojis here — game icons are lucide components at the call site
-// (Keyboard for typing, Crown for chess, Gamepad2 fallback). Text-only.
+// (Keyboard for typing, Crown for chess, Brain for quiz, Grid3x3 for
+// tic-tac-toe, Gamepad2 fallback). Text-only.
 export const GAME_KINDS = Object.freeze({
   typing: {
     label: "Typing Race",
@@ -27,6 +28,14 @@ export const GAME_KINDS = Object.freeze({
   chess: {
     label: "Chess",
     blurb: "Outplay them move by move",
+  },
+  tictactoe: {
+    label: "Tic-Tac-Toe",
+    blurb: "Three in a row wins",
+  },
+  quiz: {
+    label: "Quiz Duel",
+    blurb: "Five questions, fastest brain wins",
   },
 });
 
@@ -296,6 +305,91 @@ export function consumeArenaEntry() {
     }
   } catch {}
   return false;
+}
+
+// ── Tic-Tac-Toe (client board helpers) ────────────────────────────────
+// Mirrors backend/src/modules/games/games.tictactoe.js for display only — the
+// server re-validates every mark.
+
+export function isTicTacToeGame(game) {
+  return game?.kind === "tictactoe";
+}
+
+export function tttTurnUserId(game) {
+  return game?.tictactoe?.turnUserId || null;
+}
+
+export function isMyTicTacToeTurn(game, viewerId) {
+  if (!game?.tictactoe || game?.status !== "active") return false;
+  return String(game.tictactoe.turnUserId) === String(viewerId);
+}
+
+export function myTicTacToeMark(game, viewerId) {
+  if (!game?.tictactoe || !viewerId) return null;
+  if (String(game.tictactoe.xUserId) === String(viewerId)) return "X";
+  if (String(game.tictactoe.oUserId) === String(viewerId)) return "O";
+  return null;
+}
+
+export function tttWinnerMark(game) {
+  return game?.tictactoe?.winner || null;
+}
+
+export function tttEndReasonLabel(reason) {
+  switch (reason) {
+    case "win":
+      return "Three in a row";
+    case "draw":
+      return "Draw · board full";
+    case "resign":
+      return "Resignation";
+    default:
+      return "Finished";
+  }
+}
+
+// ── Quiz Duel (client helpers) ──────────────────────────────────────────
+// Scores come from the server (counts only); answers stay hidden until finish.
+
+export function isQuizGame(game) {
+  return game?.kind === "quiz";
+}
+
+export function quizQuestions(game) {
+  return Array.isArray(game?.quiz?.questions) ? game.quiz.questions : [];
+}
+
+export function quizTotal(game) {
+  return Number(game?.quiz?.total) || quizQuestions(game).length || 5;
+}
+
+export function quizScores(game) {
+  return Array.isArray(game?.quiz?.scores) ? game.quiz.scores : [];
+}
+
+export function quizScoreFor(game, userId) {
+  return (
+    quizScores(game).find((s) => String(s.userId) === String(userId)) || null
+  );
+}
+
+export function quizMyIndex(game, viewerId) {
+  return Number(quizScoreFor(game, viewerId)?.answered) || 0;
+}
+
+export function quizEndReasonLabel(reason) {
+  switch (reason) {
+    case "score":
+      return "Higher score";
+    case "time":
+      return "Won on time";
+    case "draw":
+      return "Draw · tied";
+    case "resign":
+      return "Resignation";
+    default:
+      return "Finished";
+  }
 }
 
 // ── Solo practice vs bot ──────────────────────────────────────────────

@@ -5,6 +5,8 @@ import {
   practiceSchema,
   progressSchema,
   finishSchema,
+  quizAnswerSchema,
+  tictactoeMoveSchema,
   parseBody,
 } from "./games.validation.js";
 import * as gamesService from "./games.service.js";
@@ -107,13 +109,14 @@ export const rematchGame = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: game });
 });
 
-// Solo practice vs bot. Born active — the response carries the passage so the
-// arena can drop straight into the race view.
+// Solo practice. Born active — the arena drops straight into the game view.
+// Typing races a WPM bot, tic-tac-toe faces an instant-reply bot, quiz is solo.
 export const startPractice = asyncHandler(async (req, res) => {
-  const { difficulty } = parseBody(practiceSchema, req.body);
+  const { difficulty, kind } = parseBody(practiceSchema, req.body);
   const game = await gamesService.startPractice({
     userId: req.user.userId,
     difficulty,
+    kind,
   });
   res.status(201).json({ success: true, data: game });
 });
@@ -155,6 +158,49 @@ export const playChessMove = asyncHandler(async (req, res) => {
 // Chess: resign — the other player wins immediately.
 export const resignChessGame = asyncHandler(async (req, res) => {
   const game = await gamesService.resignChessGame({
+    gameId: req.params.id,
+    userId: req.user.userId,
+  });
+  res.status(200).json({ success: true, data: game });
+});
+
+// Tic-Tac-Toe: play one mark. Validated against the stored board; terminal
+// detection happens in the service in the same DB write.
+export const playTicTacToeMove = asyncHandler(async (req, res) => {
+  const { position } = parseBody(tictactoeMoveSchema, req.body);
+  const game = await gamesService.playTicTacToeMove({
+    gameId: req.params.id,
+    userId: req.user.userId,
+    position,
+  });
+  res.status(200).json({ success: true, data: game });
+});
+
+// Tic-Tac-Toe: resign — the other player wins immediately.
+export const resignTicTacToeGame = asyncHandler(async (req, res) => {
+  const game = await gamesService.resignTicTacToeGame({
+    gameId: req.params.id,
+    userId: req.user.userId,
+  });
+  res.status(200).json({ success: true, data: game });
+});
+
+// Quiz Duel: answer one question. Must arrive in order; the response carries
+// instant feedback plus the updated session.
+export const answerQuiz = asyncHandler(async (req, res) => {
+  const { questionIndex, optionIndex } = parseBody(quizAnswerSchema, req.body);
+  const result = await gamesService.answerQuiz({
+    gameId: req.params.id,
+    userId: req.user.userId,
+    questionIndex,
+    optionIndex,
+  });
+  res.status(200).json({ success: true, data: result });
+});
+
+// Quiz Duel: resign — the other player wins immediately.
+export const resignQuizGame = asyncHandler(async (req, res) => {
+  const game = await gamesService.resignQuizGame({
     gameId: req.params.id,
     userId: req.user.userId,
   });

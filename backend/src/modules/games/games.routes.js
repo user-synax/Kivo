@@ -48,5 +48,9 @@ router.post("/:id/rematch", gameActionLimiter, gamesController.rematchGame);
 router.get("/:id/moves", gamesController.chessMoves);
 router.post("/:id/move", gameActionLimiter, gamesController.playChessMove);
 router.post("/:id/resign", gameActionLimiter, gamesController.resignChessGame);
+router.post("/:id/tictactoe/move", gameActionLimiter, gamesController.playTicTacToeMove);
+router.post("/:id/tictactoe/resign", gameActionLimiter, gamesController.resignTicTacToeGame);
+router.post("/:id/quiz/answer", gameActionLimiter, gamesController.answerQuiz);
+router.post("/:id/quiz/resign", gameActionLimiter, gamesController.resignQuizGame);
 
 export default router;

@@ -47,6 +47,26 @@ import {
   chessStart,
   chessTurn,
 } from "./games.chess.js";
+import {
+  TTT_EXPIRE_MS,
+  tttApplyMove,
+  tttBotMove,
+  tttEmptyBoard,
+  tttReasonLabel,
+  tttTurn,
+  tttWinner,
+} from "./games.tictactoe.js";
+import {
+  QUIZ_DEADLINE_MS,
+  QUIZ_PASS_SCORE,
+  QUIZ_QUESTIONS_PER_GAME,
+  pickQuizQuestions,
+  publicQuizQuestions,
+  quizReasonLabel,
+  quizWinnerId,
+  scoreQuizAnswers,
+  validateQuizAnswer,
+} from "./games.quiz.js";
 
 // Kivo Games — server-authoritative game sessions.
 //
@@ -176,8 +196,26 @@ export function publicPlayers(session) {
     wpm: p.wpm ?? null,
     accuracy: p.accuracy ?? null,
     elapsedMs: p.elapsedMs ?? null,
+    score: p.score ?? null,
     finishedAt: p.finishedAt ? new Date(p.finishedAt).toISOString() : null,
   }));
+}
+
+// Quiz scores derived from stored answers — safe to broadcast (counts only,
+// never which questions were missed until the game is over).
+function quizScores(session) {
+  const answers = session.quiz?.answers || [];
+  return (session.players || [])
+    .filter((p) => !p.isBot)
+    .map((p) => {
+      const mine = answers.filter((a) => a.userId.toString() === p.userId.toString());
+      const { correct } = scoreQuizAnswers(mine);
+      return {
+        userId: p.userId.toString(),
+        answered: mine.length,
+        correct,
+      };
+    });
 }
 
 // Public (client-safe) view of a session. The passage is only revealed once the
@@ -210,7 +248,51 @@ export function publicGame(session, { includePassage = false } = {}) {
   if (session.kind === "chess" && session.chess?.fen) {
     view.chess = publicChess(session);
   }
+  if (session.kind === "tictactoe") {
+    view.tictactoe = publicTicTacToe(session);
+  }
+  if (session.kind === "quiz") {
+    view.quiz = publicQuiz(session);
+  }
   return view;
+}
+
+// Client-safe Tic-Tac-Toe board: full board + marks + turn. Tiny and cheap.
+export function publicTicTacToe(session) {
+  const t = session.tictactoe || {};
+  const board = Array.isArray(t.board) && t.board.length === 9 ? [...t.board] : tttEmptyBoard();
+  const turn = tttTurn(board);
+  const winner = tttWinner(board);
+  const xId = t.xUserId ? t.xUserId.toString() : null;
+  const oId = t.oUserId ? t.oUserId.toString() : null;
+  return {
+    board,
+    turn,
+    turnUserId: turn === "X" ? xId : oId,
+    xUserId: xId,
+    oUserId: oId,
+    winner,
+    endReason: t.endReason || null,
+    lastMoveAt: t.lastMoveAt ? new Date(t.lastMoveAt).toISOString() : null,
+  };
+}
+
+// Client-safe Quiz view. Questions are always stripped of answers until the
+// game finishes (then full review). Scores are counts only — safe to broadcast.
+export function publicQuiz(session) {
+  const q = session.quiz || {};
+  const questions = Array.isArray(q.questions) ? q.questions : [];
+  const finished = session.status === "finished";
+  return {
+    questions: finished ? questions.map((item) => ({
+      q: item.q,
+      options: [...(item.options || [])],
+      answer: item.answer,
+    })) : publicQuizQuestions(questions),
+    total: questions.length || QUIZ_QUESTIONS_PER_GAME,
+    scores: quizScores(session),
+    endReason: q.endReason || null,
+  };
 }
 
 // Client-safe chess position. Clocks are lazy anchors re-derived at serialize
@@ -271,6 +353,7 @@ function buildCard(session, role = "invite") {
       wpm: p.wpm ?? null,
       accuracy: p.accuracy ?? null,
       elapsedMs: p.elapsedMs ?? null,
+      score: p.score ?? null,
     })),
     winnerId: session.winnerId || null,
     winnerName: winner?.displayName || null,
@@ -310,11 +393,21 @@ async function postResultChip(session) {
   );
   const winnerName = winner?.displayName || "Someone";
   const wpm = winner?.wpm;
-  const summary = session.winnerId
-    ? `${kindLabel(session.kind)} — ${winnerName} won${
-        Number.isFinite(wpm) ? ` (${wpm} wpm)` : ""
-      }`
-    : `${kindLabel(session.kind)} — draw`;
+  let summary;
+  if (!session.winnerId) {
+    summary = `${kindLabel(session.kind)} — draw`;
+  } else if (session.kind === "quiz") {
+    const scores = quizScores(session);
+    const parts = scores.map((s) => {
+      const p = (session.players || []).find((x) => x.userId.toString() === s.userId);
+      return `${p?.displayName || "Player"} ${s.correct}`;
+    });
+    summary = `${kindLabel(session.kind)} — ${winnerName} won${parts.length ? ` (${parts.join("–")})` : ""}`;
+  } else {
+    summary = `${kindLabel(session.kind)} — ${winnerName} won${
+      Number.isFinite(wpm) ? ` (${wpm} wpm)` : ""
+    }`;
+  }
 
   const message = await Message.create({
     conversationId: session.conversationId,
@@ -359,10 +452,12 @@ async function postResultChip(session) {
   return message;
 }
 
-// Turn a pending session into a running race. Shared by the manual start (host)
+// Turn a pending session into a running game. Shared by the manual start (host)
 // and the auto-start that fires the moment a 1v1 invite is accepted.
 async function activateSession(session) {
   if (session.kind === "chess") return activateChess(session);
+  if (session.kind === "tictactoe") return activateTicTacToe(session);
+  if (session.kind === "quiz") return activateQuiz(session);
   session.status = "active";
   session.passage = pickPassage();
   // Typing unlocks when the countdown ends — see COUNTDOWN_MS.
@@ -444,6 +539,146 @@ async function finishChess(session, { winnerUserId = null, reason }) {
       await applyArenaStats({ userId: p.userId.toString(), won: false, wpm: null, practice: false, drawn: true });
     }
   }
+  await syncCard(session);
+  await postResultChip(session);
+  emitGameEvent(session, "game:finished", publicGame(session));
+  return publicGame(session);
+}
+
+// Start a Tic-Tac-Toe game: marks drawn randomly, X moves first, no clocks —
+// a 2-day abandonment sweep reaps stalls.
+async function activateTicTacToe(session) {
+  const [a, b] = session.players;
+  const hostX = Math.random() < 0.5;
+  const now = new Date();
+  session.status = "active";
+  session.passage = null;
+  session.startedAt = now;
+  session.finishedAt = null;
+  session.expiresAt = new Date(now.getTime() + TTT_EXPIRE_MS);
+  session.winnerId = null;
+  session.tictactoe = {
+    board: tttEmptyBoard(),
+    xUserId: hostX ? a.userId : b.userId,
+    oUserId: hostX ? b.userId : a.userId,
+    lastMoveAt: now,
+    endReason: null,
+  };
+  for (const p of session.players) {
+    p.progress = 0;
+    p.place = null;
+    p.wpm = null;
+    p.accuracy = null;
+    p.elapsedMs = null;
+    p.score = null;
+    p.finishedAt = null;
+  }
+  await session.save();
+  await syncCard(session);
+  emitToConversation(
+    session.conversationId.toString(),
+    "game:started",
+    publicGame(session),
+  );
+  return publicGame(session);
+}
+
+// Settle one finished Tic-Tac-Toe game. winnerUserId null = draw.
+async function finishTicTacToe(session, { winnerUserId = null, reason }) {
+  session.status = "finished";
+  session.finishedAt = new Date();
+  session.winnerId = winnerUserId;
+  session.tictactoe.endReason = reason;
+  const humans = (session.players || []).filter((p) => !p.isBot);
+  if (winnerUserId) {
+    const winner = humans.find((p) => p.userId.toString() === String(winnerUserId));
+    const loser = humans.find((p) => p.userId.toString() !== String(winnerUserId));
+    if (winner) {
+      winner.place = 1;
+      winner.finishedAt = session.finishedAt;
+      await applyArenaStats({ userId: winner.userId.toString(), won: true, wpm: null, practice: Boolean(session.isPractice) });
+    }
+    if (loser) {
+      loser.place = 2;
+      loser.finishedAt = loser.finishedAt || session.finishedAt;
+      await applyArenaStats({ userId: loser.userId.toString(), won: false, wpm: null, practice: Boolean(session.isPractice) });
+    }
+  } else {
+    for (const p of humans) {
+      await applyArenaStats({ userId: p.userId.toString(), won: false, wpm: null, practice: Boolean(session.isPractice), drawn: true });
+    }
+  }
+  await session.save();
+  await syncCard(session);
+  await postResultChip(session);
+  emitGameEvent(session, "game:finished", publicGame(session));
+  return publicGame(session);
+}
+
+function tttMarkOf(session, userId) {
+  if (session.tictactoe?.xUserId?.toString() === String(userId)) return "X";
+  if (session.tictactoe?.oUserId?.toString() === String(userId)) return "O";
+  return null;
+}
+
+// Start a Quiz Duel: 5 shared questions picked server-side, both players answer
+// in order. No countdown — the quiz is live the moment both are in.
+async function activateQuiz(session) {
+  const now = new Date();
+  session.status = "active";
+  session.passage = null;
+  session.startedAt = now;
+  session.finishedAt = null;
+  session.expiresAt = new Date(now.getTime() + QUIZ_DEADLINE_MS);
+  session.winnerId = null;
+  session.quiz = {
+    questions: pickQuizQuestions(QUIZ_QUESTIONS_PER_GAME),
+    answers: [],
+    endReason: null,
+  };
+  for (const p of session.players) {
+    p.progress = 0;
+    p.place = null;
+    p.wpm = null;
+    p.accuracy = null;
+    p.elapsedMs = null;
+    p.score = 0;
+    p.finishedAt = null;
+  }
+  await session.save();
+  await syncCard(session);
+  emitToConversation(
+    session.conversationId.toString(),
+    "game:started",
+    publicGame(session),
+  );
+  return publicGame(session);
+}
+
+// Settle one finished Quiz Duel. winnerUserId null = draw.
+async function finishQuiz(session, { winnerUserId = null, reason }) {
+  session.status = "finished";
+  session.finishedAt = new Date();
+  session.winnerId = winnerUserId;
+  session.quiz.endReason = reason;
+  const humans = (session.players || []).filter((p) => !p.isBot);
+  if (winnerUserId) {
+    const winner = humans.find((p) => p.userId.toString() === String(winnerUserId));
+    const loser = humans.find((p) => p.userId.toString() !== String(winnerUserId));
+    if (winner) {
+      winner.place = 1;
+      await applyArenaStats({ userId: winner.userId.toString(), won: true, wpm: null, practice: Boolean(session.isPractice) });
+    }
+    if (loser) {
+      loser.place = 2;
+      await applyArenaStats({ userId: loser.userId.toString(), won: false, wpm: null, practice: Boolean(session.isPractice) });
+    }
+  } else {
+    for (const p of humans) {
+      await applyArenaStats({ userId: p.userId.toString(), won: false, wpm: null, practice: Boolean(session.isPractice), drawn: true });
+    }
+  }
+  await session.save();
   await syncCard(session);
   await postResultChip(session);
   emitGameEvent(session, "game:finished", publicGame(session));
@@ -572,6 +807,246 @@ export async function chessLegalMovesFor({ gameId, userId, square }) {
   return chessLegalMoves(session.chess.fen, square);
 }
 
+// Play one Tic-Tac-Toe mark. Turn, occupancy and terminal detection happen here
+// in one DB write. Practice bot replies instantly server-side — no timers.
+export async function playTicTacToeMove({ gameId, userId, position }) {
+  const session = await loadSession(gameId);
+  if (session.kind !== "tictactoe") {
+    throw badRequest("Marks are for tic-tac-toe games", "WRONG_KIND");
+  }
+  const isPractice = Boolean(session.isPractice);
+  if (isPractice) {
+    assertPracticeAccess(session, userId);
+  } else {
+    await assertMembership(session.conversationId.toString(), userId);
+  }
+  if (session.status !== "active") throw badRequest("This game is over", "GAME_OVER");
+
+  const player = session.players.find(
+    (p) => p.userId.toString() === String(userId) && p.status === "joined" && !p.isBot,
+  );
+  if (!player) throw forbidden("Join the game first", "NOT_IN_GAME");
+
+  const myMark = tttMarkOf(session, userId);
+  if (!myMark) throw forbidden("Join the game first", "NOT_IN_GAME");
+  const board = Array.isArray(session.tictactoe?.board) ? [...session.tictactoe.board] : tttEmptyBoard();
+  if (tttWinner(board)) throw badRequest("This game is over", "GAME_OVER");
+  if (tttTurn(board) !== myMark) throw forbidden("Wait for your turn", "NOT_YOUR_TURN");
+
+  session.tictactoe.board = tttApplyMove(board, position, myMark);
+  session.tictactoe.lastMoveAt = new Date();
+  session.expiresAt = new Date(Date.now() + TTT_EXPIRE_MS);
+
+  let result = tttWinner(session.tictactoe.board);
+  // Practice: bot replies instantly with a uniform random legal move.
+  if (!result && isPractice) {
+    const bot = (session.players || []).find((p) => p.isBot);
+    if (bot && tttTurn(session.tictactoe.board) !== myMark) {
+      const botPos = tttBotMove(session.tictactoe.board);
+      if (botPos != null) {
+        session.tictactoe.board = tttApplyMove(session.tictactoe.board, botPos, tttTurn(session.tictactoe.board));
+        result = tttWinner(session.tictactoe.board);
+      }
+    }
+  }
+
+  if (result) {
+    if (result === "draw") return finishTicTacToe(session, { winnerUserId: null, reason: "draw" });
+    const winnerUserId = (result === "X" ? session.tictactoe.xUserId : session.tictactoe.oUserId)?.toString();
+    return finishTicTacToe(session, { winnerUserId, reason: "win" });
+  }
+
+  await session.save();
+  if (!isPractice) await syncCard(session);
+  emitGameEvent(session, "game:updated", publicGame(session));
+  return publicGame(session);
+}
+
+// Resign a Tic-Tac-Toe game: the other human wins immediately.
+export async function resignTicTacToeGame({ gameId, userId }) {
+  const session = await loadSession(gameId);
+  if (session.kind !== "tictactoe") {
+    throw badRequest("Resigning is for tic-tac-toe games", "WRONG_KIND");
+  }
+  if (session.isPractice) {
+    assertPracticeAccess(session, userId);
+  } else {
+    await assertMembership(session.conversationId.toString(), userId);
+  }
+  const player = session.players.find((p) => p.userId.toString() === String(userId));
+  if (!player) throw forbidden("You are not part of this game", "NOT_INVITED");
+  if (session.status === "finished" || session.status === "cancelled") {
+    return publicGame(session);
+  }
+  if (session.status !== "active") {
+    session.status = "cancelled";
+    session.finishedAt = new Date();
+    await session.save();
+    await syncCard(session);
+    emitGameEvent(session, "game:cancelled", publicGame(session));
+    return publicGame(session);
+  }
+  const opponent = (session.players || []).find(
+    (p) => !p.isBot && p.userId.toString() !== String(userId),
+  );
+  // Solo-quiz-style practice with no opponent: resign just cancels.
+  if (session.isPractice && !opponent) {
+    session.status = "cancelled";
+    session.finishedAt = new Date();
+    await session.save();
+    emitGameEvent(session, "game:cancelled", publicGame(session));
+    return publicGame(session);
+  }
+  return finishTicTacToe(session, {
+    winnerUserId: opponent ? opponent.userId.toString() : String(userId),
+    reason: "resign",
+  });
+}
+
+// Answer one Quiz Duel question. Answers must arrive in order (questionIndex
+// must equal the player's answered count) so clients can't cherry-pick.
+// Returns { correct, answered, score } for instant UI feedback plus the session.
+export async function answerQuiz({ gameId, userId, questionIndex, optionIndex }) {
+  const session = await loadSession(gameId);
+  if (session.kind !== "quiz") {
+    throw badRequest("Answers are for quiz games", "WRONG_KIND");
+  }
+  const isPractice = Boolean(session.isPractice);
+  if (isPractice) {
+    assertPracticeAccess(session, userId);
+  } else {
+    await assertMembership(session.conversationId.toString(), userId);
+  }
+  if (session.status !== "active") throw badRequest("This game is over", "GAME_OVER");
+
+  const player = session.players.find(
+    (p) => p.userId.toString() === String(userId) && p.status === "joined" && !p.isBot,
+  );
+  if (!player) throw forbidden("Join the game first", "NOT_IN_GAME");
+  if (player.finishedAt) throw badRequest("You already answered everything", "ALREADY_FINISHED");
+
+  const questions = session.quiz?.questions || [];
+  const { correct } = validateQuizAnswer({ questions, questionIndex, optionIndex });
+
+  const myAnswers = (session.quiz.answers || []).filter(
+    (a) => a.userId.toString() === String(userId),
+  );
+  if (Number(questionIndex) !== myAnswers.length) {
+    throw badRequest("Answer the questions in order", "OUT_OF_ORDER");
+  }
+
+  session.quiz.answers.push({
+    userId: player.userId,
+    questionIndex: Number(questionIndex),
+    option: Number(optionIndex),
+    correct,
+    at: new Date(),
+  });
+  const updatedMine = [...myAnswers, { correct }];
+  const { correct: score } = scoreQuizAnswers(updatedMine);
+  player.score = score;
+  player.progress = updatedMine.length / (questions.length || QUIZ_QUESTIONS_PER_GAME);
+  session.expiresAt = new Date(Date.now() + QUIZ_DEADLINE_MS);
+
+  const done = updatedMine.length >= questions.length;
+  if (done) {
+    player.finishedAt = new Date();
+    player.progress = 1;
+    player.elapsedMs = Math.max(0, Date.now() - new Date(session.startedAt).getTime());
+  }
+
+  // Solo practice: finishing all 5 settles immediately (>= 3 counts as a win).
+  if (isPractice) {
+    await session.save();
+    if (done) {
+      const won = score >= QUIZ_PASS_SCORE;
+      session.status = "finished";
+      session.finishedAt = new Date();
+      session.winnerId = won ? player.userId : null;
+      session.quiz.endReason = won ? "score" : "score";
+      player.place = won ? 1 : 2;
+      await session.save();
+      await applyArenaStats({ userId: player.userId.toString(), won, wpm: null, practice: true });
+      emitGameEvent(session, "game:finished", publicGame(session));
+      return { correct, answered: updatedMine.length, score, session: publicGame(session) };
+    }
+    emitGameEvent(session, "game:updated", publicGame(session));
+    return { correct, answered: updatedMine.length, score, session: publicGame(session) };
+  }
+
+  // 1v1: when both humans have answered everything, decide on score then time.
+  const humans = (session.players || []).filter((p) => !p.isBot);
+  const allDone = humans.every((p) => {
+    if (p.userId.toString() === String(userId)) return done;
+    const count = (session.quiz.answers || []).filter((a) => a.userId.toString() === p.userId.toString()).length;
+    return count >= questions.length;
+  });
+  await session.save();
+  if (allDone) {
+    const stats = humans.map((p) => {
+      const list = (session.quiz.answers || []).filter((a) => a.userId.toString() === p.userId.toString());
+      const { correct: c } = scoreQuizAnswers(list);
+      p.score = c;
+      const elapsed = p.userId.toString() === String(userId)
+        ? (player.elapsedMs ?? 0)
+        : Math.max(0, Date.now() - new Date(session.startedAt).getTime());
+      p.elapsedMs = elapsed;
+      p.finishedAt = p.finishedAt || new Date();
+      p.progress = 1;
+      return { correct: c, elapsedMs: elapsed };
+    });
+    const [a, b] = stats;
+    const side = quizWinnerId(a, b);
+    const winnerUserId = side === null ? null : humans[side === "a" ? 0 : 1].userId.toString();
+    humans.forEach((p, i) => {
+      p.place = winnerUserId == null ? null : (p.userId.toString() === winnerUserId ? 1 : 2);
+    });
+    const reason = winnerUserId == null ? "draw" : (stats[0].correct !== stats[1].correct ? "score" : "time");
+    return { correct, answered: updatedMine.length, score, session: await finishQuiz(session, { winnerUserId, reason }) };
+  }
+
+  emitGameEvent(session, "game:updated", publicGame(session));
+  return { correct, answered: updatedMine.length, score, session: publicGame(session) };
+}
+
+// Resign a Quiz Duel: the other human wins immediately.
+export async function resignQuizGame({ gameId, userId }) {
+  const session = await loadSession(gameId);
+  if (session.kind !== "quiz") {
+    throw badRequest("Resigning is for quiz games", "WRONG_KIND");
+  }
+  if (session.isPractice) {
+    assertPracticeAccess(session, userId);
+    if (session.status === "finished" || session.status === "cancelled") return publicGame(session);
+    session.status = "cancelled";
+    session.finishedAt = new Date();
+    await session.save();
+    emitGameEvent(session, "game:cancelled", publicGame(session));
+    return publicGame(session);
+  }
+  await assertMembership(session.conversationId.toString(), userId);
+  const player = session.players.find((p) => p.userId.toString() === String(userId));
+  if (!player) throw forbidden("You are not part of this game", "NOT_INVITED");
+  if (session.status === "finished" || session.status === "cancelled") {
+    return publicGame(session);
+  }
+  if (session.status !== "active") {
+    session.status = "cancelled";
+    session.finishedAt = new Date();
+    await session.save();
+    await syncCard(session);
+    emitGameEvent(session, "game:cancelled", publicGame(session));
+    return publicGame(session);
+  }
+  const opponent = (session.players || []).find(
+    (p) => !p.isBot && p.userId.toString() !== String(userId),
+  );
+  return finishQuiz(session, {
+    winnerUserId: opponent ? opponent.userId.toString() : String(userId),
+    reason: "resign",
+  });
+}
+
 // Invite someone to play. Reuses (or creates) the DM, so the resulting chat chip
 // has a natural home — and so both players share a socket room for realtime.
 export async function inviteToGame({ userId, targetUserId, kind = "typing" }) {
@@ -666,16 +1141,18 @@ export async function inviteToGame({ userId, targetUserId, kind = "typing" }) {
   return publicGame(session);
 }
 
-// Solo practice vs bot. No DM, no chip, no invite handshake: the race is born
-// active (with the usual 3-2-1 countdown) and the response carries the passage
-// so the arena can drop straight into the race view. Practice is excluded from
-// plan caps, GAME_EXISTS and series — starting a new one retires any live
-// practice instead of stacking stale races.
-export async function startPractice({ userId, difficulty = "medium" }) {
+// Solo practice. No DM, no chip, no invite handshake: born active so the arena
+// drops straight into the game view. Excluded from plan caps, GAME_EXISTS and
+// series — starting a new one retires any live practice instead of stacking.
+// Typing races a WPM bot (with countdown); Tic-Tac-Toe faces an instant-reply
+// bot (you are X); Quiz is a solo 5-question run (>= 3 counts as a win).
+export async function startPractice({ userId, difficulty = "medium", kind = "typing" }) {
+  if (!["typing", "tictactoe", "quiz"].includes(kind)) {
+    throw badRequest("Practice supports typing, tic-tac-toe and quiz", "INVALID_KIND");
+  }
   if (!PRACTICE_DIFFICULTIES.includes(difficulty)) {
     throw badRequest("Pick a difficulty: easy, medium or hard", "INVALID_DIFFICULTY");
   }
-  const bot = practiceBotFor(difficulty);
 
   const stale = await GameSession.find({
     isPractice: true,
@@ -690,7 +1167,52 @@ export async function startPractice({ userId, difficulty = "medium" }) {
 
   const me = await User.findById(userId).select("displayName username").lean();
   if (!me) throw notFound("Player not found", "USER_NOT_FOUND");
+  const displayName = me.displayName || me.username || "Player";
 
+  if (kind === "tictactoe") {
+    const bot = practiceBotFor(difficulty);
+    const now = new Date();
+    const session = await GameSession.create({
+      kind: "tictactoe",
+      status: "active",
+      conversationId: null,
+      createdBy: userId,
+      players: [
+        { userId, displayName, status: "joined" },
+        { userId: bot.userId, displayName: bot.name, status: "joined", isBot: true },
+      ],
+      tictactoe: {
+        board: tttEmptyBoard(),
+        xUserId: userId,
+        oUserId: bot.userId,
+        lastMoveAt: now,
+        endReason: null,
+      },
+      startedAt: now,
+      expiresAt: new Date(now.getTime() + TTT_EXPIRE_MS),
+      isPractice: true,
+      botDifficulty: difficulty,
+    });
+    return publicGame(session);
+  }
+
+  if (kind === "quiz") {
+    const now = new Date();
+    const session = await GameSession.create({
+      kind: "quiz",
+      status: "active",
+      conversationId: null,
+      createdBy: userId,
+      players: [{ userId, displayName, status: "joined", score: 0, progress: 0 }],
+      quiz: { questions: pickQuizQuestions(QUIZ_QUESTIONS_PER_GAME), answers: [], endReason: null },
+      startedAt: now,
+      expiresAt: new Date(now.getTime() + QUIZ_DEADLINE_MS),
+      isPractice: true,
+    });
+    return publicGame(session);
+  }
+
+  const bot = practiceBotFor(difficulty);
   const session = await GameSession.create({
     kind: "typing",
     status: "active",
@@ -699,7 +1221,7 @@ export async function startPractice({ userId, difficulty = "medium" }) {
     players: [
       {
         userId,
-        displayName: me.displayName || me.username || "Player",
+        displayName,
         status: "joined",
       },
       {
@@ -813,7 +1335,10 @@ export async function startGame({ gameId, userId }) {
 // message — so typing does not hammer the database.
 export async function reportProgress({ gameId, userId, progress }) {
   const session = await loadSession(gameId);
-  if (!session.isPractice && session.kind !== "typing") {
+  if (session.kind !== "typing") {
+    throw badRequest("Progress pings are for typing races", "WRONG_KIND");
+  }
+  if (session.isPractice && session.kind !== "typing") {
     throw badRequest("Progress pings are for typing races", "WRONG_KIND");
   }
   if (session.isPractice) {
@@ -877,8 +1402,8 @@ export async function reportProgress({ gameId, userId, progress }) {
 
 export async function finishGame({ gameId, userId, accuracy, elapsedMs }) {
   const session = await loadSession(gameId);
-  if (!session.isPractice && session.kind !== "typing") {
-    throw badRequest("Chess games end by checkmate, time or resign", "WRONG_KIND");
+  if (session.kind !== "typing") {
+    throw badRequest("This game ends by its own rules — not a race finish", "WRONG_KIND");
   }
   if (session.isPractice) {
     assertPracticeAccess(session, userId);
@@ -998,6 +1523,14 @@ export async function getGame({ gameId, userId }) {
     await assertMembership(session.conversationId.toString(), userId);
     // Lazy flag settle on read — an idle loss lands on the next open or poll.
     await settleChessFlag(session);
+    return publicGame(session);
+  }
+  if (session.kind === "tictactoe" || session.kind === "quiz") {
+    if (session.isPractice) {
+      assertPracticeAccess(session, userId);
+      return publicGame(session);
+    }
+    await assertMembership(session.conversationId.toString(), userId);
     return publicGame(session);
   }
   if (session.isPractice) {
