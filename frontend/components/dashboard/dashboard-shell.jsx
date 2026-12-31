@@ -14,6 +14,7 @@ import {
   Smile,
 } from "lucide-react";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSocket } from "@/components/socket-provider";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
@@ -24,17 +25,10 @@ import {
   participantId,
   participantName,
 } from "@/lib/chat";
-import { AppearanceScreen } from "./appearance-screen";
 import { ChatPanel } from "./chat-panel";
-import { FriendsModal } from "./friends-modal";
-import { GroupCreateModal } from "./group-create-modal";
-import { EmojiFactoryPanel } from "@/components/emoji-factory-panel";
 import { GroupSettingsPanel } from "./group-settings-panel";
 import { Sidebar } from "./sidebar";
 import { NestedSidebar } from "./nested-sidebar";
-import { SpaceCreateModal } from "@/components/spaces/space-create-modal";
-import { SpaceSettingsPanel } from "@/components/spaces/space-settings-panel";
-import { SpaceDiscoverModal } from "@/components/spaces/space-discover-modal";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NotificationCenter } from "@/components/notifications/notification-center";
 import { requestPermission, subscribe, syncSubscription } from "@/lib/push";
@@ -51,19 +45,11 @@ import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useIsDesktop } from "@/lib/use-breakpoint";
 import { useOfflineStatus } from "@/lib/hooks/use-offline-status";
 import { SavedMessagesModal } from "@/components/dashboard/saved-messages-modal";
-import { SearchOverlay } from "@/components/dashboard/search-overlay";
 import { ProfileDrawer } from "@/components/profile/profile-drawer";
 import { UserPanel } from "./user-panel";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { CallProvider } from "@/components/calls/call-provider";
-import { IncomingCallOverlay } from "@/components/calls/incoming-call-overlay";
-import {
-  ActiveCallView,
-  CallEndedToast,
-} from "@/components/calls/active-call-view";
 import { Avatar } from "./avatar";
-import { ProfileEditModal } from "./profile-edit-modal";
-import { SettingsPanel } from "./settings-panel";
 import { useTheme } from "@/components/theme-provider";
 import { StatusTab } from "@/components/status/status-tab";
 import { StatusCreateModal } from "@/components/status/status-create-modal";
@@ -76,6 +62,84 @@ import {
   viewStatus as viewStatusApi,
   deleteStatus as deleteStatusApi,
 } from "@/lib/status";
+
+// Heavy panels/modals load on demand instead of in the first chat bundle.
+const AppearanceScreen = dynamic(
+  () => import("./appearance-screen").then((m) => m.AppearanceScreen),
+  { ssr: false },
+);
+const FriendsModal = dynamic(
+  () => import("./friends-modal").then((m) => m.FriendsModal),
+  { ssr: false },
+);
+const GroupCreateModal = dynamic(
+  () => import("./group-create-modal").then((m) => m.GroupCreateModal),
+  { ssr: false },
+);
+const EmojiFactoryPanel = dynamic(
+  () =>
+    import("@/components/emoji-factory-panel").then(
+      (m) => m.EmojiFactoryPanel,
+    ),
+  { ssr: false },
+);
+const SpaceCreateModal = dynamic(
+  () =>
+    import("@/components/spaces/space-create-modal").then(
+      (m) => m.SpaceCreateModal,
+    ),
+  { ssr: false },
+);
+const SpaceSettingsPanel = dynamic(
+  () =>
+    import("@/components/spaces/space-settings-panel").then(
+      (m) => m.SpaceSettingsPanel,
+    ),
+  { ssr: false },
+);
+const SpaceDiscoverModal = dynamic(
+  () =>
+    import("@/components/spaces/space-discover-modal").then(
+      (m) => m.SpaceDiscoverModal,
+    ),
+  { ssr: false },
+);
+const SearchOverlay = dynamic(
+  () =>
+    import("@/components/dashboard/search-overlay").then(
+      (m) => m.SearchOverlay,
+    ),
+  { ssr: false },
+);
+const IncomingCallOverlay = dynamic(
+  () =>
+    import("@/components/calls/incoming-call-overlay").then(
+      (m) => m.IncomingCallOverlay,
+    ),
+  { ssr: false },
+);
+const ActiveCallView = dynamic(
+  () =>
+    import("@/components/calls/active-call-view").then(
+      (m) => m.ActiveCallView,
+    ),
+  { ssr: false },
+);
+const CallEndedToast = dynamic(
+  () =>
+    import("@/components/calls/active-call-view").then(
+      (m) => m.CallEndedToast,
+    ),
+  { ssr: false },
+);
+const ProfileEditModal = dynamic(
+  () => import("./profile-edit-modal").then((m) => m.ProfileEditModal),
+  { ssr: false },
+);
+const SettingsPanel = dynamic(
+  () => import("./settings-panel").then((m) => m.SettingsPanel),
+  { ssr: false },
+);
 
 function isPlusUser(user) {
   if (!user || user.plan !== "plus") return false;

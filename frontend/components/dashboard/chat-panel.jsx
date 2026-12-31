@@ -44,15 +44,39 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { AiAssist } from "@/components/ai/ai-assist";
+import dynamic from "next/dynamic";
+
+// Secondary chat surfaces load on demand, not in the first chat bundle.
+const AiAssist = dynamic(
+  () => import("@/components/ai/ai-assist").then((m) => m.AiAssist),
+  { ssr: false },
+);
+const ScheduledPicker = dynamic(
+  () =>
+    import("@/components/chat/scheduled-picker").then(
+      (m) => m.ScheduledPicker,
+    ),
+  { ssr: false },
+);
+const ChatMediaDrawer = dynamic(
+  () =>
+    import("@/components/dashboard/chat-media-drawer").then(
+      (m) => m.ChatMediaDrawer,
+    ),
+  { ssr: false },
+);
+const ConversationLookModal = dynamic(
+  () =>
+    import("@/components/dashboard/conversation-look-modal").then(
+      (m) => m.ConversationLookModal,
+    ),
+  { ssr: false },
+);
 import { CallChip, parseCallChip } from "@/components/calls/call-chip";
 import { useCalls } from "@/components/calls/call-provider";
 import { UploadPreview } from "@/components/chat/attachments";
 import { EditHistoryModal } from "@/components/chat/edit-history-modal";
-import { ScheduledPicker } from "@/components/chat/scheduled-picker";
 import { Avatar } from "@/components/dashboard/avatar";
-import { ChatMediaDrawer } from "@/components/dashboard/chat-media-drawer";
-import { ConversationLookModal } from "@/components/dashboard/conversation-look-modal";
 import { EmojiPicker } from "@/components/dashboard/emoji-picker";
 import { MessageBubble } from "@/components/dashboard/message-bubble";
 import { ThreadPanel } from "@/components/dashboard/thread-panel";
