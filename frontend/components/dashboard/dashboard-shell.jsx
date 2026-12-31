@@ -179,7 +179,7 @@ function GroupSettingsOverlay({
           animate={{ x: 0 }}
           exit={{ x: "100%" }}
           transition={slide}
-          className="fixed right-0 top-0 z-40 h-[100dvh] w-[320px] max-w-[88vw] border-l border-[var(--border)] bg-[var(--bg-elevated)] shadow-xl md:static md:z-auto md:h-full md:max-w-none md:shadow-none"
+          className="fixed right-0 top-0 z-40 h-[100dvh] w-[320px] max-w-[88vw] border-l border-[var(--border)] bg-[var(--bg-elevated)] shadow-xl md:static md:z-auto md:h-full md:max-w-none md:overflow-hidden md:rounded-2xl md:border md:shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)]"
         >
           <GroupSettingsPanel
             conversation={conversation}
@@ -222,7 +222,7 @@ function SpaceSettingsOverlay({
           animate={{ x: 0 }}
           exit={{ x: "100%" }}
           transition={slide}
-          className="fixed right-0 top-0 z-40 h-[100dvh] w-[360px] max-w-[88vw] border-l border-[var(--border)] bg-[var(--bg-elevated)] shadow-xl md:static md:z-auto md:h-full md:max-w-none md:shadow-none"
+          className="fixed right-0 top-0 z-40 h-[100dvh] w-[360px] max-w-[88vw] border-l border-[var(--border)] bg-[var(--bg-elevated)] shadow-xl md:static md:z-auto md:h-full md:max-w-none md:overflow-hidden md:rounded-2xl md:border md:shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)]"
         >
           <SpaceSettingsPanel
             space={space}
@@ -2771,8 +2771,8 @@ export function DashboardShell() {
   return (
     <CallProvider conversations={conversations}>
       <div className="flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden bg-[var(--bg-base)]">
-        <div className="flex min-h-0 w-full min-w-0 flex-1">
-          <div className="hidden h-full w-full min-w-0 shrink-0 overflow-hidden border-r border-[var(--border)] bg-[var(--bg-elevated)] md:flex md:w-[384px]">
+        <div className="flex min-h-0 w-full min-w-0 flex-1 gap-3 p-3">
+          <div className="hidden h-full w-full min-w-0 shrink-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)] md:flex md:w-[384px]">
             <NestedSidebar
               conversations={listItems}
               selectedId={selectedId}
@@ -2804,7 +2804,7 @@ export function DashboardShell() {
             />
           </div>
 
-          <div className="flex h-full w-full min-w-0 flex-1 flex-col">
+          <div className="flex h-full w-full min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-[var(--border)] shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)]">
             <ChatPanel
               conversation={selected}
               space={selectedSpace}

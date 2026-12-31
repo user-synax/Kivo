@@ -151,7 +151,7 @@ export function UserPanel({
             transition={
                 reduce ? { duration: 0 } : { duration: 0.4, ease: EASE }
             }
-            className="t-scroll m-3 ml-0 hidden min-h-0 w-[320px] shrink-0 self-stretch flex-col overflow-y-auto rounded-3xl border border-[var(--border)] bg-[var(--bg-elevated)]/85 shadow-xl backdrop-blur-xl supports-[backdrop-filter]:bg-[var(--bg-elevated)]/75 xl:flex"
+            className="t-scroll hidden min-h-0 w-[320px] shrink-0 self-stretch flex-col overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]/85 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.45)] backdrop-blur-xl supports-[backdrop-filter]:bg-[var(--bg-elevated)]/75 xl:flex"
             aria-label="Conversation details"
         >
             {/* Cover banner — animated GIF when the user has picked one, otherwise the
