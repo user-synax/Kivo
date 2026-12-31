@@ -11,7 +11,6 @@ import {
   Copy,
   FaceGrinning,
   Forward,
-  Languages,
   Mail,
   MessageSquare,
   Pencil,
@@ -43,9 +42,6 @@ import {
   ContextMenuTrigger,
 } from "@/components/motion/context-menu";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { StreamingText } from "@/components/ui/streaming-text";
-import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
-import { translateText } from "@/lib/ai";
 import { formatTime, participantAvatarName, participantName } from "@/lib/chat";
 import { EASE_OUT_CSS } from "@/lib/ease";
 import { cn } from "@/lib/utils";
@@ -718,48 +714,6 @@ export function MessageBubble({
   const [likeAnimKey, setLikeAnimKey] = useState(0);
   const reduceMotion = useReducedMotion();
 
-  // Reader-side translation: per-bubble local state so the memoized list
-  // never re-renders siblings. Uses lib/ai (on-device → Groq → Gemini).
-  const [translating, setTranslating] = useState(false);
-  const [translated, setTranslated] = useState(null);
-  const [transSource, setTransSource] = useState(null);
-  const [transError, setTransError] = useState(null);
-  const [transLang, setTransLang] = useState("en");
-  const [transCustom, setTransCustom] = useState(false);
-  const [transOpen, setTransOpen] = useState(false);
-  const canTranslate =
-    !deleted &&
-    !isEditing &&
-    message?.type !== "poll" &&
-    message?.type !== "system" &&
-    Boolean(message?.content?.trim());
-  const runTranslate = useCallback(
-    async (lang) => {
-      if (translating) return;
-      const target = String(lang || transLang || "en").trim() || "en";
-      setTranslating(true);
-      setTransError(null);
-      try {
-        const out = await translateText(message.content, target);
-        setTranslated(out?.text || "");
-        setTransSource(out?.source || null);
-      } catch (e) {
-        setTransError(e?.message || "Translation failed");
-      } finally {
-        setTranslating(false);
-      }
-    },
-    [translating, transLang, message?.content],
-  );
-  const handleTranslate = useCallback(() => {
-    if (transOpen) {
-      setTransOpen(false);
-      return;
-    }
-    setTransOpen(true);
-    if (!translated && !translating) runTranslate(transLang);
-  }, [transOpen, translated, translating, runTranslate, transLang]);
-
   // Read receipts ("Seen by"): the sender can open a per-message breakdown of
   // who received/read it. Needs a viewer id + participant list, so this is
   // DMs and private groups — big space channels don't surface per-user receipts.
@@ -958,7 +912,7 @@ export function MessageBubble({
   // Polls never render big emoji or link previews
   const isPoll = message.type === "poll" && !!message.poll;
   // Card messages (polls) are interactive widgets: they opt out of the
-  // text-message affordances (copy/forward/thread/translate/big-emoji).
+  // text-message affordances (copy/forward/thread/big-emoji).
   const isCardType = isPoll;
   // WhatsApp-style big emoji: 1-3 emoji, no text/attachments/quote/forward.
   // Renders chromeless (ghost) at large size instead of inside a bubble.
@@ -1172,123 +1126,6 @@ export function MessageBubble({
                   isBigCustom={isBigCustom}
                   bigCustomCount={customBigInfo.count}
                 />
-                {(transOpen || translating || translated || transError) &&
-                  transOpen && (
-                    // Opaque surface card: own bubbles are bg-primary with white
-                    // text, so a translucent wash + inherited colors washes out.
-                    // Everything in here carries explicit theme colors instead.
-                    <div className="mt-1.5 rounded-lg border border-[var(--border)] border-l-2 border-l-[var(--accent)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)]">
-                      <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
-                        <Languages
-                          className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
-                          aria-hidden
-                        />
-                        {[
-                          { id: "en", label: "English" },
-                          { id: "hi", label: "हिन्दी" },
-                        ].map((l) => (
-                          <button
-                            key={l.id}
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setTransLang(l.id);
-                              setTransCustom(false);
-                              setTranslated(null);
-                              setTransError(null);
-                              runTranslate(l.id);
-                            }}
-                            disabled={translating}
-                            aria-pressed={!transCustom && transLang === l.id}
-                            className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors disabled:opacity-40 ${
-                              !transCustom && transLang === l.id
-                                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                                : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                            }`}
-                          >
-                            {l.label}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setTransCustom((v) => !v);
-                          }}
-                          aria-pressed={transCustom}
-                          className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
-                            transCustom
-                              ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                              : "border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                          }`}
-                        >
-                          Other…
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setTransOpen(false);
-                          }}
-                          className="rounded-full px-1.5 py-0.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                        >
-                          Hide
-                        </button>
-                      </div>
-                      {transCustom && (
-                        <div className="mb-1.5 flex items-center gap-1.5">
-                          <input
-                            value={transLang}
-                            onChange={(e) =>
-                              setTransLang(e.target.value.slice(0, 12))
-                            }
-                            onClick={(e) => e.stopPropagation()}
-                            placeholder="Language code (e.g. es, fr, ta)"
-                            aria-label="Custom target language code"
-                            className="w-full min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg-base)] px-1.5 py-0.5 text-[11px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setTranslated(null);
-                              setTransError(null);
-                              runTranslate(transLang);
-                            }}
-                            disabled={translating || !transLang.trim()}
-                            className="shrink-0 rounded-full border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] disabled:opacity-40"
-                          >
-                            Translate
-                          </button>
-                        </div>
-                      )}
-                      {translating && (
-                        <ThinkingIndicator
-                          words={["Translating…"]}
-                          className="text-[11px]"
-                        />
-                      )}
-                      {!translating && transError && (
-                        <span className="text-[12px] text-[var(--destructive)]">
-                          {transError}
-                        </span>
-                      )}
-                      {!translating && !transError && translated && (
-                        <>
-                          <StreamingText
-                            text={translated}
-                            speed={40}
-                            className="text-[13px] leading-snug text-[var(--text-primary)] [&_.text-foreground]:text-[var(--text-primary)]"
-                          />
-                          {transSource && (
-                            <span className="mt-1 block text-[10px] text-[var(--text-muted)]">
-                              via {transSource}
-                            </span>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  )}
                 {!deleted && !isEditing && !isBig && message.content ? (
                   <LinkPreview url={firstUrl(message.content)} />
                 ) : null}
@@ -1398,12 +1235,6 @@ export function MessageBubble({
           <ContextMenuItem onSelect={() => onCopy?.()}>
             <Copy className="h-4 w-4" />
             Copy
-          </ContextMenuItem>
-        )}
-        {canTranslate && (
-          <ContextMenuItem onSelect={() => handleTranslate?.()}>
-            <Languages className="h-4 w-4" />
-            {transOpen ? "Hide translation" : "Translate…"}
           </ContextMenuItem>
         )}
         {onSaveToggle && (

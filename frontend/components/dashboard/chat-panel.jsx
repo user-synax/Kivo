@@ -6,7 +6,6 @@ import {
   Ban,
   BarChart3,
   Bookmark,
-  Bot,
   CheckCheck,
   ChevronLeft,
   Clock,
@@ -28,7 +27,6 @@ import {
   Send,
   ShieldBan,
   Smile,
-  Sparkles,
   Trash,
   User,
   UserMinus,
@@ -47,10 +45,6 @@ import React, {
 import dynamic from "next/dynamic";
 
 // Secondary chat surfaces load on demand, not in the first chat bundle.
-const AiAssist = dynamic(
-  () => import("@/components/ai/ai-assist").then((m) => m.AiAssist),
-  { ssr: false },
-);
 const ScheduledPicker = dynamic(
   () =>
     import("@/components/chat/scheduled-picker").then(
@@ -86,9 +80,6 @@ import { ProfileDrawer } from "@/components/profile/profile-drawer";
 import { useSocket } from "@/components/socket-provider";
 import { useTheme } from "@/components/theme-provider";
 import { RichEmptyState } from "@/components/ui/empty-state";
-import { StreamingText } from "@/components/ui/streaming-text";
-import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
-import { summarizeMessages } from "@/lib/ai";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { getSession } from "@/lib/auth";
 import {
@@ -115,7 +106,6 @@ import {
   isCustomReaction,
 } from "@/lib/custom-emoji";
 import { clearDraft, draftsKey, loadDraft, saveDraft } from "@/lib/drafts";
-import { preloadEmo, suggestEmojis } from "@/lib/emo";
 import { useLiveLastActive } from "@/lib/last-active";
 import { playMessageSent } from "@/lib/sound";
 import {
@@ -910,10 +900,6 @@ export function ChatPanel({
     setMentionOpen(false);
     setEmojiAutocompleteOpen(false);
     setShowEmoji(false);
-    setAiOpen(false);
-    setCatchUpOpen(false);
-    setCatchUpText(null);
-    setCatchUpError(null);
   }, [convId]);
   useEffect(() => {
     if (!convId || !userId) return undefined;
@@ -965,21 +951,11 @@ export function ChatPanel({
   const [pollBusy, setPollBusy] = useState(false);
   const [pollVoteBusyId, setPollVoteBusyId] = useState(null);
   const [composerMenuOpen, setComposerMenuOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
-  const aiBtnRef = useRef(null);
-  const [catchUpOpen, setCatchUpOpen] = useState(false);
-  const [catchUpBusy, setCatchUpBusy] = useState(false);
-  const [catchUpText, setCatchUpText] = useState(null);
-  const [catchUpSource, setCatchUpSource] = useState(null);
-  const [catchUpError, setCatchUpError] = useState(null);
   const [historyFor, setHistoryFor] = useState(null);
   const [historyData, setHistoryData] = useState(null);
   const [showSchedulePicker, setShowSchedulePicker] = useState(false);
   const [scheduledList, setScheduledList] = useState([]);
   const [showScheduledList, setShowScheduledList] = useState(false);
-  // On-device emoji suggestions (Emo): 4 emojis for the current draft.
-  const [emoSuggestions, setEmoSuggestions] = useState([]);
-  const emoRequestRef = useRef(0);
   const composerMenuRef = useRef(null);
   const plusBtnRef = useRef(null);
   // In-chat search (Ctrl+F scoped to this conversation)
@@ -1051,33 +1027,6 @@ export function ChatPanel({
     setInChatSearchOpen(false);
     setInChatQuery("");
     setInChatCurrentIdx(0);
-  };
-  const runCatchUp = async () => {
-    if (catchUpBusy) return;
-    if (catchUpOpen && (catchUpText || catchUpError)) {
-      setCatchUpOpen(false);
-      return;
-    }
-    setCatchUpOpen(true);
-    setCatchUpBusy(true);
-    setCatchUpError(null);
-    try {
-      const texts = messages
-        .filter((m) => m.type !== "system" && !m.isDeleted && m.content)
-        .slice(-50)
-        .map((m) => String(m.content).slice(0, 400));
-      if (texts.length < 3) {
-        setCatchUpError("Not enough messages to summarize yet.");
-        return;
-      }
-      const out = await summarizeMessages(texts, "bullets");
-      setCatchUpText(out?.text || "");
-      setCatchUpSource(out?.source || null);
-    } catch (e) {
-      setCatchUpError(e?.message || "Summary failed. Try again.");
-    } finally {
-      setCatchUpBusy(false);
-    }
   };
   const stepInChat = (dir) => {
     if (!inChatMatches.length) return;
@@ -2653,59 +2602,6 @@ export function ChatPanel({
     });
   };
 
-  // Warm the on-device emoji model while idle so the first keystroke
-  // already has suggestions. Best-effort, never throws.
-  useEffect(() => {
-    preloadEmo();
-  }, []);
-
-  // Emoji suggestion strip: debounced Emo lookup on the draft. Skipped while
-  // the emoji/mention pickers own the composer or recording is active.
-  useEffect(() => {
-    if (
-      !canPost ||
-      recording ||
-      showEmoji ||
-      emojiAutocompleteOpen ||
-      mentionOpen
-    ) {
-      setEmoSuggestions([]);
-      return;
-    }
-    const value = text;
-    if (value.trim().length < 3) {
-      setEmoSuggestions([]);
-      return;
-    }
-    const id = ++emoRequestRef.current;
-    const timer = setTimeout(async () => {
-      const emojis = await suggestEmojis(value);
-      if (emoRequestRef.current === id) setEmoSuggestions(emojis);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [text, canPost, recording, showEmoji, emojiAutocompleteOpen, mentionOpen]);
-
-  // Insert a suggested emoji at the caret (same pattern as the emoji picker).
-  const insertEmoAtCaret = (emoji) => {
-    const el = textareaRef.current;
-    const start = el ? (el.selectionStart ?? text.length) : text.length;
-    const end = el ? (el.selectionEnd ?? text.length) : text.length;
-    const before = text.slice(0, start);
-    const after = text.slice(end);
-    const needsSpace = before.length > 0 && !/\s$/.test(before);
-    setText(`${before}${needsSpace ? " " : ""}${emoji} ${after.replace(/^\s/, "")}`);
-    setSendError(null);
-    setEmoSuggestions([]);
-    requestAnimationFrame(() => {
-      if (!el) return;
-      const pos = before.length + (needsSpace ? 1 : 0) + emoji.length + 1;
-      el.focus();
-      try {
-        el.setSelectionRange(pos, pos);
-      } catch {}
-    });
-  };
-
   const send = async () => {
     const content = text.trim();
     const hasFiles = pendingFiles.some((f) => f.status === "pending");
@@ -3715,19 +3611,6 @@ export function ChatPanel({
             <Search className="h-5 w-5" />
           </button>
         )}
-        {conversation && (
-          <button
-            type="button"
-            onClick={runCatchUp}
-            aria-label="Catch up with AI summary"
-            title="Catch up — summarize recent messages"
-            aria-pressed={catchUpOpen}
-            disabled={catchUpBusy}
-            className={`max-md:hidden flex size-9 items-center justify-center rounded-nav border transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--hover)] hover:text-[var(--text-primary)] disabled:opacity-40 ${catchUpOpen ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-[var(--border)] text-[var(--text-muted)]"}`}
-          >
-            <Sparkles className="h-5 w-5" />
-          </button>
-        )}
         {(isGroup || isChannel) && onOpenGroupSettings && (
           <button
             type="button"
@@ -3984,69 +3867,6 @@ export function ChatPanel({
         )}
       </AnimatePresence>
 
-      {/* AI catch-up — summarize last 50 messages */}
-      <AnimatePresence>
-        {catchUpOpen && (
-          <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
-            transition={
-              reduce
-                ? { duration: 0 }
-                : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
-            }
-            className="relative z-10 shrink-0 border-b border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2"
-            role="status"
-            aria-label="AI catch-up summary"
-          >
-            <div className="flex items-center gap-2">
-              <Sparkles
-                className="h-4 w-4 shrink-0 text-[var(--accent)]"
-                aria-hidden
-              />
-              <p className="flex-1 text-[13px] font-semibold text-[var(--text-primary)]">
-                Catch up
-              </p>
-              <button
-                type="button"
-                onClick={() => setCatchUpOpen(false)}
-                aria-label="Close catch-up"
-                className="flex size-7 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--hover)] hover:text-[var(--text-primary)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="mt-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-2.5">
-              {catchUpBusy && (
-                <ThinkingIndicator
-                  words={["Reading recent messages…", "Summarizing…"]}
-                  className="text-[12px]"
-                />
-              )}
-              {!catchUpBusy && catchUpError && (
-                <p className="text-[12px] text-[var(--destructive)]">
-                  {catchUpError}
-                </p>
-              )}
-              {!catchUpBusy && !catchUpError && catchUpText && (
-                <>
-                  <StreamingText
-                    text={catchUpText}
-                    speed={40}
-                    className="text-[13px] leading-snug"
-                  />
-                  {catchUpSource && (
-                    <p className="mt-1.5 text-[10px] text-[var(--text-muted)]">
-                      via {catchUpSource}
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
 
       {/* Ongoing-call Join pill — late join / rejoin after a drop */}
       {ongoingCall?.active && !inThisCall && (
@@ -4405,28 +4225,6 @@ export function ChatPanel({
                   }}
                 />
                 <UploadPreview files={pendingFiles} onRemove={removeFile} />
-                {aiOpen && canPost && !recording && (
-                  <div className="mb-2 flex justify-start">
-                    <AiAssist
-                      text={text}
-                      contextMessages={messages
-                        .filter(
-                          (m) =>
-                            m.type !== "system" && !m.isDeleted && m.content,
-                        )
-                        .slice(-5)
-                        .map((m) => m.content)}
-                      onInsert={(next) => {
-                        setText(next);
-                        setSendError(null);
-                        requestAnimationFrame(() =>
-                          textareaRef.current?.focus(),
-                        );
-                      }}
-                      onClose={() => setAiOpen(false)}
-                    />
-                  </div>
-                )}
                 {scheduledList.length > 0 && (
                   <div className="mb-2 flex flex-col gap-1.5">
                     <button
@@ -4466,31 +4264,6 @@ export function ChatPanel({
                         ))}
                       </div>
                     )}
-                  </div>
-                )}
-                {/* On-device emoji suggestions for the draft — tap to insert. */}
-                {emoSuggestions.length > 0 && !recording && (
-                  <div
-                    className="mb-2 flex items-center gap-1"
-                    role="toolbar"
-                    aria-label="Suggested emoji"
-                  >
-                    <Sparkles
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]"
-                      aria-hidden="true"
-                    />
-                    {emoSuggestions.map((emoji) => (
-                      <button
-                        key={emoji}
-                        type="button"
-                        onClick={() => insertEmoAtCaret(emoji)}
-                        aria-label={`Insert ${emoji} emoji`}
-                        title={`Insert ${emoji}`}
-                        className="flex size-9 shrink-0 items-center justify-center rounded-xl text-[22px] leading-none transition-transform duration-150 hover:scale-110 hover:bg-[var(--hover)] active:scale-95"
-                      >
-                        {emoji}
-                      </button>
-                    ))}
                   </div>
                 )}
                 <div className="flex items-end gap-2 max-sm:gap-1.5">
@@ -4626,18 +4399,6 @@ export function ChatPanel({
                         <Smile className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px]" />
                       </button>
 
-                      <button
-                        ref={aiBtnRef}
-                        type="button"
-                        onClick={() => setAiOpen((v) => !v)}
-                        aria-label="AI writing assist"
-                        title="AI assist — grammar, rewrite, translate"
-                        aria-expanded={aiOpen}
-                        disabled={!canPost}
-                        className={`flex size-9 max-sm:size-8 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 ${!text.trim() && !aiOpen ? "max-sm:hidden" : ""} ${aiOpen ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:bg-[var(--hover)] hover:text-[var(--text-primary)]"} disabled:pointer-events-none disabled:opacity-40`}
-                      >
-                        <Bot className="h-5 w-5 max-sm:h-[18px] max-sm:w-[18px]" />
-                      </button>
 
                       <button
                         ref={micBtnRef}
