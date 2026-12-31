@@ -980,42 +980,9 @@ export function MessageBubble({
           onTouchStart={handleLikeTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          {/* iMessage tail — rides alongside the bottom corner, emerging from
-              behind its curve (top tucked under the bubble face, tip fully
-              outside). Never extends below the bubble, so it can't collide
-              with the meta row. Fill matches the bubble face (gradient base
-              for own, secondary for received). */}
-          {isIMessage && showMeta && !isBig && !isCardType && (
-            <span
-              aria-hidden="true"
-              className={cn(
-                "pointer-events-none absolute bottom-[1px] h-[13px] w-[10px]",
-                mine ? "-right-[8px]" : "-left-[8px]",
-              )}
-            >
-              <svg
-                width="10"
-                height="13"
-                viewBox="0 0 10 13"
-                className={cn("block", !mine && "-scale-x-100")}
-                aria-hidden="true"
-              >
-                <path
-                  d="M2 0h8v5.5C10 9.5 6.5 12 0 13c1.4-3 1.9-6.5 2-9.5V0z"
-                  fill={
-                    mine
-                      ? "var(--im-sent-bottom)"
-                      : "var(--secondary, #262626)"
-                  }
-                />
-              </svg>
-            </span>
-          )}
           <BubbleContent
             className={cn(
               "min-w-0",
-              // Telegram reserves an in-bubble corner for the inline time.
-              telegramInline && "relative pb-5",
               // Modern refresh (desktop): larger radius + group tails — the
               // corner facing a same-sender neighbor tightens, so stacked
               // messages read as one cluster. Mobile keeps classic radius.

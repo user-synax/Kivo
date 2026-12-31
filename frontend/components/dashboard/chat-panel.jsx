@@ -490,8 +490,6 @@ const MessageRows = React.memo(function MessageRows({
       next.isDeleted ||
       new Date(next.createdAt).getTime() - new Date(m.createdAt).getTime() >
         GROUP_WINDOW_MS;
-    // Classic sender tag stays outside the row; cozy renders its own
-    // avatar + name + time header inside the row instead.
     const showSender =
       (isGroup || isChannel) && !grouped && !mine;
     const sAvatar = senderAvatar(m.senderId);
