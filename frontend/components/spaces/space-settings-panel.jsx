@@ -117,7 +117,7 @@ export function SpaceSettingsPanel({ space, onClose, onUpdated, onDeleted, onLef
       </div>
       <div className="flex flex-col gap-5 px-5 py-5">
         <div className="relative h-20 w-full overflow-hidden rounded-xl border border-[var(--border)]">
-          {banner ? <Image src={banner} alt="" fill unoptimized sizes="400px" className="object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-[var(--accent)]/30 to-[#6a4cf5]/30" />}
+          {banner ? <Image src={banner} alt="" fill unoptimized sizes="400px" className="object-cover" /> : <div className="h-full w-full bg-[var(--accent)]/10" />}
         </div>
         {canEdit ? (
           <>
@@ -132,7 +132,7 @@ export function SpaceSettingsPanel({ space, onClose, onUpdated, onDeleted, onLef
             <div>
               <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-muted)]">Category</span>
               <select value={category} onChange={(e)=>setCategory(e.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-base)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none">
-                {SPACE_CATEGORIES.map((c)=><option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+                {SPACE_CATEGORIES.map((c)=><option key={c.id} value={c.id}>{c.label}</option>)}
               </select>
             </div>
             <div>

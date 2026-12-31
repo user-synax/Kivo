@@ -96,13 +96,13 @@ export function SpaceCreateModal({ open, onClose, onCreated }) {
       <div>
         <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-muted)]">Category</span>
         <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
-          {SPACE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+          {SPACE_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
       </div>
       <div>
         <span className="mb-2 block text-[12px] font-medium text-[var(--text-muted)]">Banner</span>
         <div className="relative h-20 w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]">
-          {banner ? <Image src={banner} alt="" aria-hidden="true" fill unoptimized sizes="400px" className="object-cover" /> : <div className="h-full w-full bg-gradient-to-br from-[var(--accent-blue)]/40 to-[#6a4cf5]/40" />}
+          {banner ? <Image src={banner} alt="" aria-hidden="true" fill unoptimized sizes="400px" className="object-cover" /> : <div className="h-full w-full bg-[var(--accent)]/10" />}
         </div>
         <div className="mt-2 grid grid-cols-4 gap-2">
           <button type="button" onClick={() => setBanner("")} aria-pressed={!banner} className={`flex h-12 items-center justify-center rounded-lg border text-[11px] font-medium ${!banner ? "border-[var(--accent)] bg-[var(--hover)] text-[var(--text-primary)]" : "border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--hover)]"}`}>None</button>
