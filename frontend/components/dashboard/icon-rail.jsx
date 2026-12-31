@@ -4,7 +4,6 @@ import {
   CircleDashed,
   Layers,
   LogOut,
-  MapPin,
   MessageCircle,
   Palette,
   Settings,
@@ -19,7 +18,6 @@ import { cn } from "@/lib/utils";
 
 const RAIL_ITEMS = [
   { id: "chats", label: "Chats", icon: MessageCircle },
-  { id: "nearby", label: "Nearby", icon: MapPin },
   { id: "status", label: "Status", icon: CircleDashed },
   { id: "groups", label: "Groups", icon: Users },
   { id: "spaces", label: "Spaces", icon: Layers },

@@ -2,8 +2,6 @@ import multer from "multer";
 import { asyncHandler } from "../../utils/asyncHandler.js";
 import { badRequest } from "../../utils/errors.js";
 import {
-  locationSchema,
-  nearbyQuerySchema,
   parseBody,
   parseParams,
   parseQuery,
@@ -160,23 +158,6 @@ export const updatePrivacy = asyncHandler(async (req, res) => {
   const prefs = parseBody(privacySchema, req.body);
   const result = await usersService.updatePrivacy({ userId: req.user.userId, ...prefs });
   res.status(200).json({ success: true, data: result });
-});
-
-export const updateLocation = asyncHandler(async (req, res) => {
-  const { lat, lng, accuracy } = parseBody(locationSchema, req.body);
-  const result = await usersService.updateLocation({ userId: req.user.userId, lat, lng, accuracy });
-  res.status(200).json({ success: true, data: result });
-});
-
-export const deleteLocation = asyncHandler(async (req, res) => {
-  const result = await usersService.clearLocation({ userId: req.user.userId });
-  res.status(200).json({ success: true, data: result });
-});
-
-export const getNearby = asyncHandler(async (req, res) => {
-  const { radius, limit } = parseQuery(nearbyQuerySchema, req.query);
-  const users = await usersService.getNearbyUsers({ userId: req.user.userId, radius, limit });
-  res.status(200).json({ success: true, data: users });
 });
 
 export const completeOnboarding = asyncHandler(async (req, res) => {

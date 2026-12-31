@@ -14,7 +14,6 @@ import {
   Layers,
   LogOut,
   Mail,
-  MapPin,
   Megaphone,
   Menu,
   MessageCircle,
@@ -44,7 +43,6 @@ import { SettingsPanel } from "@/components/dashboard/settings-panel";
 import { FounderInviteCard, RichEmptyState } from "@/components/ui/empty-state";
 import { StatusRing } from "@/components/status/status-ring";
 import { EmojiFactoryPanel } from "@/components/emoji-factory-panel";
-import { NearbyScreen } from "@/components/dashboard/nearby-screen";
 import { clearSession, getToken } from "@/lib/auth";
 import { isPlusUser } from "@/lib/plus";
 import { cn } from "@/lib/utils";
@@ -718,7 +716,6 @@ export function NestedSidebar({
   const reduce = useReducedMotion();
   const [activeTab, setActiveTab] = useState("chats");
   const [appearanceOpen, setAppearanceOpen] = useState(false);
-  const [nearbyOpen, setNearbyOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -812,7 +809,6 @@ export function NestedSidebar({
     ...(onDiscoverSpaces
       ? [{ id: "discover", label: "Discover Spaces", hint: "Find and join public communities", icon: Compass, action: onDiscoverSpaces }]
       : []),
-    { id: "nearby", label: "Nearby users", hint: "Discover people near you", icon: MapPin, action: () => setNearbyOpen(true) },
     { id: "emoji-factory", label: "Emoji Factory", hint: "Create personal emoji", icon: Smile, action: () => setActiveTab("emoji-factory"), active: activeTab === "emoji-factory" },
     { id: "settings", label: "Settings", hint: "Badge, privacy & notifications", icon: Settings, action: () => setActiveTab("settings"), active: activeTab === "settings" },
     { id: "appearance", label: "Appearance", hint: "Theme, colors & chat look", icon: Palette, action: () => setAppearanceOpen(true) },
@@ -1127,9 +1123,6 @@ export function NestedSidebar({
 
       {appearanceOpen && (
         <AppearanceScreen onClose={() => setAppearanceOpen(false)} />
-      )}
-      {nearbyOpen && (
-        <NearbyScreen onClose={() => setNearbyOpen(false)} />
       )}
     </div>
   );

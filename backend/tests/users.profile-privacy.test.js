@@ -11,7 +11,6 @@ describe("User Horizon 1 fields", () => {
     expect(u.privacyPreferences.showOnline).toBe(true);
     expect(u.privacyPreferences.showJoinedDate).toBe(true);
     expect(u.privacyPreferences.showSocialLinks).toBe(true);
-    expect(u.privacyPreferences.discoverableByNearby).toBe(true);
   });
 });
 
@@ -37,7 +36,7 @@ describe("updateMe validation Horizon 1", () => {
     expect(r.success).toBe(false);
   });
   it("accepts privacy flags", () => {
-    const r = privacySchema.safeParse({ discoverableByNearby: true, showOnline: false, showJoinedDate: false, showSocialLinks: true });
+    const r = privacySchema.safeParse({ showOnline: false, showJoinedDate: false, showSocialLinks: true });
     expect(r.success).toBe(true);
   });
 });

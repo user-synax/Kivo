@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Search, SearchX, MapPin } from "lucide-react";
+import { Loader2, Search, SearchX } from "lucide-react";
 import { ProfilePreviewCard } from "@/components/dashboard/profile-preview-card";
 import { SendRequestModal } from "@/components/dashboard/send-request-modal";
-import { NearbyTab } from "@/components/dashboard/nearby-tab";
 import { apiGet, apiPost } from "@/lib/api";
 
 function EmptyState({ icon: Icon, title, hint }) {
@@ -20,7 +19,6 @@ function EmptyState({ icon: Icon, title, hint }) {
 }
 
 export function FindPanel({ onStartChat }) {
-  const [subTab, setSubTab] = useState("find"); // find | nearby
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [loadingSearch, setLoadingSearch] = useState(false);
@@ -29,7 +27,6 @@ export function FindPanel({ onStartChat }) {
   const timer = useRef(null);
 
   useEffect(() => {
-    if (subTab !== "find") return;
     if (timer.current) clearTimeout(timer.current);
     const q = query.trim();
     if (q.length === 0) {
@@ -44,7 +41,7 @@ export function FindPanel({ onStartChat }) {
         .finally(() => setLoadingSearch(false));
     }, 300);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [query, subTab]);
+  }, [query]);
 
   const handleSendWithMessage = async (welcomeMessage, withMessage) => {
     const u = sendModalUser;
@@ -74,28 +71,7 @@ export function FindPanel({ onStartChat }) {
 
   return (
     <div className="flex h-full w-full flex-col">
-      {/* Sub-tabs: Find | Nearby */}
-      <div className="shrink-0 border-b border-[var(--border)] px-3 py-2.5">
-        <div className="inline-flex w-full items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1">
-          <button
-            type="button"
-            onClick={() => setSubTab("find")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${subTab === "find" ? "bg-[var(--accent)] text-[var(--on-accent)] shadow" : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"}`}
-          >
-            <Search className="h-3.5 w-3.5" /> Find
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubTab("nearby")}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors ${subTab === "nearby" ? "bg-[var(--accent)] text-[var(--on-accent)] shadow" : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"}`}
-          >
-            <MapPin className="h-3.5 w-3.5" /> Nearby
-          </button>
-        </div>
-      </div>
-
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {subTab === "find" ? (
           <div className="flex flex-col gap-3">
             <div>
               <label className="flex items-center gap-2 rounded-[var(--radius-inputs)] border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2.5 shadow-[inset_0_1px_1px_var(--glass-highlight)] transition-colors focus-within:border-[var(--accent)]">
@@ -134,9 +110,6 @@ export function FindPanel({ onStartChat }) {
               </div>
             </div>
           </div>
-        ) : (
-          <NearbyTab onStartChat={startChat} onViewProfile={(u) => u.username && window.open(`/u/${u.username}`, "_blank")} />
-        )}
       </div>
 
       <SendRequestModal

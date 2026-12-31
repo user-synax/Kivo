@@ -29,7 +29,6 @@ import { useIsDesktop } from "@/lib/use-breakpoint";
 import { motion, useReducedMotion } from "motion/react";
 import { ProfilePreviewCard } from "@/components/dashboard/profile-preview-card";
 import { SendRequestModal } from "@/components/dashboard/send-request-modal";
-import { NearbyTab } from "@/components/dashboard/nearby-tab";
 
 const btnPrimary =
   "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 py-1.5 text-[12px] font-semibold text-[var(--on-accent)] transition-opacity duration-150 hover:opacity-90 disabled:pointer-events-none disabled:opacity-40";
@@ -44,7 +43,6 @@ const TABS = [
   { id: "requests", label: "Requests" },
   { id: "friends", label: "Friends" },
   { id: "find", label: "Find" },
-  { id: "nearby", label: "Nearby" },
 ];
 
 function PersonRow({ person, subtitle, children }) {
@@ -464,14 +462,11 @@ export function FriendsModal({ open, onClose, onStartChat }) {
           </div>
         </div>
       )}
-      {tab === "nearby" && (
-        <NearbyTab onStartChat={startChat} onViewProfile={(u) => u.username && window.open(`/u/${u.username}`, "_blank")} />
-      )}
     </div>
   );
 
-  // Modal width needs to be larger for card grids (find/nearby)
-  const isWideTab = tab === "find" || tab === "nearby";
+  // Modal width needs to be larger for card grids (find)
+  const isWideTab = tab === "find";
   if (!isDesktop) {
     return (
       <>

@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
-import { ArrowRight, Check, Loader2, MapPin, Search, SkipForward, Smile, Upload, X, User, Compass } from "lucide-react";
+import { ArrowRight, Check, Loader2, Search, SkipForward, Smile, Upload, X, User } from "lucide-react";
 import { Avatar } from "@/components/dashboard/avatar";
 import { ProfilePreviewCard } from "@/components/dashboard/profile-preview-card";
 import { apiGet, apiPatch, apiPost, apiUpload } from "@/lib/api";
 import { getSession, setSession, getToken } from "@/lib/auth";
-import { getCurrentPosition } from "@/lib/location";
 
 const EASE = [0.22, 1, 0.36, 1];
 
@@ -50,10 +49,6 @@ export default function OnboardingPage() {
   const fileRef = useRef(null);
 
   // Step 2 state
-  const [nearbyStatus, setNearbyStatus] = useState("idle"); // idle | locating | success | error | skipped
-  const [nearbyError, setNearbyError] = useState(null);
-
-  // Step 3 state
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -85,9 +80,9 @@ export default function OnboardingPage() {
     return () => { active = false; };
   }, [router]);
 
-  // Step 3 search debounce
+  // Step 2 search debounce
   useEffect(() => {
-    if (step !== 3) return;
+    if (step !== 2) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     const q = query.trim();
     if (!q) { setResults([]); return; }
@@ -104,7 +99,7 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (selected) {
       const name = selected.displayName || selected.username || "there";
-      setWelcomeMessage(`Hi ${name}! from nearby 👋 Would love to connect on Kivo!`);
+      setWelcomeMessage(`Hi ${name}! Would love to connect on Kivo!`);
     }
   }, [selected]);
 
@@ -140,26 +135,6 @@ export default function OnboardingPage() {
       setStep(2);
     } catch {}
     finally { setSavingStep1(false); }
-  };
-
-  const handleNearbyShare = async () => {
-    setNearbyStatus("locating");
-    setNearbyError(null);
-    try {
-      const pos = await getCurrentPosition();
-      if (pos.accuracy > 200) throw new Error("Location too inaccurate — try outdoors");
-      await apiPost("/api/v1/users/me/location", { lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy });
-      setNearbyStatus("success");
-      setTimeout(() => setStep(3), 600);
-    } catch (e) {
-      setNearbyStatus("error");
-      setNearbyError(e?.message || "Could not get location");
-    }
-  };
-
-  const handleNearbySkip = () => {
-    setNearbyStatus("skipped");
-    setStep(3);
   };
 
   const handleSendRequest = async () => {
@@ -205,7 +180,7 @@ export default function OnboardingPage() {
           <span className="font-display text-sm font-semibold text-[var(--text-primary)]">Welcome to Kivo</span>
         </div>
         <div className="flex items-center gap-3">
-          <ProgressDots step={step} total={3} />
+          <ProgressDots step={step} total={2} />
           <button type="button" onClick={handleSkipAll} className="hidden sm:inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-[var(--hover)] md:flex">
             <SkipForward className="h-3 w-3" /> Skip
           </button>
@@ -228,7 +203,7 @@ export default function OnboardingPage() {
                   <span className="flex size-8 items-center justify-center rounded-full bg-[var(--accent)]/10 text-[var(--accent)]"><User className="h-4 w-4" /></span>
                   <h1 className="text-lg font-semibold text-[var(--text-primary)]">Make it yours</h1>
                 </div>
-                <p className="mb-6 text-sm text-[var(--text-muted)]">Add a photo and vibe — helps nearby people recognize you.</p>
+                <p className="mb-6 text-sm text-[var(--text-muted)]">Add a photo and vibe — helps people recognize you.</p>
 
                 <div className="flex flex-col items-center gap-4">
                   <div className="relative">
@@ -293,52 +268,6 @@ export default function OnboardingPage() {
                 className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-6 shadow-lg"
               >
                 <div className="mb-1 flex items-center gap-2">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600"><MapPin className="h-4 w-4" /></span>
-                  <h1 className="text-lg font-semibold text-[var(--text-primary)]">Discover nearby</h1>
-                </div>
-                <p className="mb-6 text-sm text-[var(--text-muted)]">Share fuzzed distance only — never exact location. Helps you find people around you.</p>
-
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
-                  <div className="flex items-center gap-3">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-500 text-white"><Compass className="h-5 w-5" /></span>
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-[var(--text-primary)]">Nearby discovery is ON by default</p>
-                      <p className="text-xs text-[var(--text-muted)]">You appear as ~250m / 1.2km away. Turn off anytime in Settings → Privacy.</p>
-                    </div>
-                  </div>
-                  <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                    <button type="button" onClick={handleNearbyShare} disabled={nearbyStatus==="locating"} className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--on-accent)] hover:opacity-90 disabled:opacity-50">
-                      {nearbyStatus==="locating" ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
-                      {nearbyStatus==="success" ? "Shared ✓" : nearbyStatus==="locating" ? "Getting location…" : "Share location"}
-                    </button>
-                    <button type="button" onClick={handleNearbySkip} className="rounded-full border border-[var(--border)] px-4 py-3 text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--hover)]">
-                      Skip for now
-                    </button>
-                  </div>
-                  {nearbyError && <p className="mt-2 text-xs text-red-500">{nearbyError}</p>}
-                  {nearbyStatus==="success" && <p className="mt-2 text-xs text-emerald-600">Location shared — you’re discoverable nearby!</p>}
-                  <p className="mt-3 text-center text-xs text-[var(--text-muted)]">We use one-shot location, not continuous tracking. Stored as GeoJSON Point + 2dsphere, fuzzed distance only.</p>
-                </div>
-
-                <div className="mt-6 flex justify-between gap-2">
-                  <button type="button" onClick={() => setStep(1)} className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--hover)]">Back</button>
-                  <button type="button" onClick={() => setStep(3)} className="inline-flex items-center gap-2 rounded-full bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-[var(--on-accent)] hover:opacity-90">
-                    Continue <ArrowRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </motion.div>
-            )}
-
-            {step === 3 && (
-              <motion.div
-                key="step3"
-                initial={reduce ? { opacity: 1 } : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8 }}
-                transition={{ duration: 0.25, ease: EASE }}
-                className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-6 shadow-lg"
-              >
-                <div className="mb-1 flex items-center gap-2">
                   <span className="flex size-8 items-center justify-center rounded-full bg-[var(--accent)]/10 text-[var(--accent)]"><Search className="h-4 w-4" /></span>
                   <h1 className="text-lg font-semibold text-[var(--text-primary)]">Find your first friend</h1>
                 </div>
@@ -375,7 +304,7 @@ export default function OnboardingPage() {
                 {selected && (
                   <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3">
                     <p className="mb-1.5 text-xs font-medium text-[var(--text-muted)]">Welcome message to {selected.displayName || selected.username} <span className="font-normal">(will be shown before they accept)</span></p>
-                    <textarea value={welcomeMessage} onChange={(e) => setWelcomeMessage(e.target.value.slice(0,280))} rows={3} placeholder={`Hi ${selected.displayName || selected.username}! from nearby...`} className="w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--bg-base)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/15" />
+                    <textarea value={welcomeMessage} onChange={(e) => setWelcomeMessage(e.target.value.slice(0,280))} rows={3} placeholder={`Hi ${selected.displayName || selected.username}!`} className="w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--bg-base)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/15" />
                     <div className="mt-1 flex justify-between text-xs text-[var(--text-muted)]">
                       <span>Private — only they see it</span>
                       <span className={welcomeMessage.length>260 ? "text-amber-600" : ""}>{welcomeMessage.length}/280</span>
@@ -384,7 +313,7 @@ export default function OnboardingPage() {
                 )}
 
                 <div className="mt-6 flex gap-2">
-                  <button type="button" onClick={() => setStep(2)} className="rounded-full border border-[var(--border)] px-4 py-3 text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--hover)]">Back</button>
+                  <button type="button" onClick={() => setStep(1)} className="rounded-full border border-[var(--border)] px-4 py-3 text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--hover)]">Back</button>
                   <button type="button" onClick={() => completeOnboarding(true)} className="flex-1 rounded-full border border-[var(--border)] px-4 py-3 text-sm font-medium text-[var(--text-muted)] hover:bg-[var(--hover)]">Skip</button>
                   <button type="button" disabled={!selected || sending || sent} onClick={handleSendRequest} className="flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 py-3 text-sm font-semibold text-[var(--on-accent)] hover:opacity-90 disabled:opacity-50">
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : sent ? <Check className="h-4 w-4" /> : <span>Send request</span>}

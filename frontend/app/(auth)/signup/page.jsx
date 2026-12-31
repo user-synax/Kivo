@@ -138,7 +138,7 @@ export function SignUpForm() {
       // Session is issued immediately on registration.
       const session = data.data || data;
       setSession(session.user, session.accessToken);
-      // New users go through onboarding (avatar + nearby + first friend) — 60s funnel
+      // New users go through onboarding (avatar + first friend) - 60s funnel
       // Always send brand-new accounts to onboarding; GuestGate will also handle it
       router.push("/onboarding");
     } catch {

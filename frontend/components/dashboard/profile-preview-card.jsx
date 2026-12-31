@@ -1,18 +1,15 @@
 "use client";
 
-import { MapPin, MessageCircle, UserPlus, Check, Loader2, ShieldCheck, BadgeCheck, Mail } from "lucide-react";
+import { MessageCircle, UserPlus, Check, Loader2, ShieldCheck, BadgeCheck, Mail } from "lucide-react";
 import { Avatar } from "@/components/dashboard/avatar";
 import { VerifiedBadge } from "@/components/ui/verified-badge";
-import { formatDistance } from "@/lib/location";
 
-// Square responsive profile preview card — used for Find Friend + Nearby
+// Square responsive profile preview card — used for Find Friend
 // Modern, polished, responsive, fast (no heavy images, motion-light)
 
 export function ProfilePreviewCard({
   user,
   relationship = "none",
-  distanceLabel,
-  distanceMeters,
   busy = false,
   onAdd,
   onMessage,
@@ -24,7 +21,6 @@ export function ProfilePreviewCard({
   const isFriends = relationship === "friends";
   const isOutgoing = relationship === "outgoing";
   const isIncoming = relationship === "incoming";
-  const label = distanceLabel || (distanceMeters != null ? formatDistance(distanceMeters) : null);
 
   return (
     <div
@@ -103,14 +99,6 @@ export function ProfilePreviewCard({
               </p>
             )}
           </div>
-        )}
-
-        {/* Distance chip — only for nearby */}
-        {label && (
-          <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[var(--accent)]/10 px-2.5 py-1 text-[11px] font-medium text-[var(--accent)]">
-            <MapPin className="h-3 w-3" />
-            {label}
-          </span>
         )}
 
         {/* Verified + country row already handled; add subtle meta */}
