@@ -78,8 +78,6 @@ export default function OnboardingPage() {
       setStatus(data.status || "");
       setStatusEmoji(data.statusEmoji || "");
       setLoading(false);
-      // posthog track
-      try { window.posthog?.capture("onboarding_started"); } catch {}
     }).catch(() => {
       if (!active) return;
       setLoading(false);
@@ -139,7 +137,6 @@ export default function OnboardingPage() {
       });
       setSession(updated, getToken());
       setMe(updated);
-      try { window.posthog?.capture("onboarding_step1_completed"); } catch {}
       setStep(2);
     } catch {}
     finally { setSavingStep1(false); }
@@ -153,7 +150,6 @@ export default function OnboardingPage() {
       if (pos.accuracy > 200) throw new Error("Location too inaccurate — try outdoors");
       await apiPost("/api/v1/users/me/location", { lat: pos.lat, lng: pos.lng, accuracy: pos.accuracy });
       setNearbyStatus("success");
-      try { window.posthog?.capture("onboarding_step2_location_shared"); } catch {}
       setTimeout(() => setStep(3), 600);
     } catch (e) {
       setNearbyStatus("error");
@@ -163,7 +159,6 @@ export default function OnboardingPage() {
 
   const handleNearbySkip = () => {
     setNearbyStatus("skipped");
-    try { window.posthog?.capture("onboarding_step2_skipped"); } catch {}
     setStep(3);
   };
 
@@ -174,7 +169,6 @@ export default function OnboardingPage() {
       const identifier = selected.username || selected.email;
       await apiPost("/api/v1/friends/request", { identifier, welcomeMessage: welcomeMessage.trim() || undefined });
       setSent(true);
-      try { window.posthog?.capture("onboarding_step3_request_sent", { withMessage: Boolean(welcomeMessage.trim()) }); } catch {}
       setTimeout(() => completeOnboarding(), 800);
     } catch (e) {
       window.alert(e?.message || "Could not send request");
@@ -184,7 +178,6 @@ export default function OnboardingPage() {
   const completeOnboarding = async (skipStep3 = false) => {
     try {
       await apiPost("/api/v1/users/me/onboarding", {});
-      try { window.posthog?.capture("onboarding_completed", { skippedStep3: skipStep3 }); } catch {}
       const updated = await apiGet("/api/v1/users/me");
       setSession(updated, getToken());
     } catch {}
@@ -192,7 +185,6 @@ export default function OnboardingPage() {
   };
 
   const handleSkipAll = async () => {
-    try { window.posthog?.capture("onboarding_skipped"); } catch {}
     completeOnboarding(true);
   };
 
