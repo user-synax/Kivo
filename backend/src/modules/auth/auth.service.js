@@ -164,12 +164,10 @@ export function publicUser(user) {
     onboardingCompletedAt: user.onboardingCompletedAt ? new Date(user.onboardingCompletedAt).toISOString() : null,
     createdAt: user.createdAt,
     // Appearance customization ships with every session user so the client can
-    // re-apply the user's colors + chat look on login without a round-trip.
+    // re-apply the user's colors on login without a round-trip.
     appearance: {
       accent: user.appearance?.accent || null,
       tint: user.appearance?.tint || null,
-      wallpaper: user.appearance?.wallpaper || null,
-      bubbleStyle: user.appearance?.bubbleStyle || null,
     },
   };
 }

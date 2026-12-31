@@ -15,7 +15,6 @@ const TOC = [
   { id: "accounts", label: "Accounts & sessions" },
   { id: "notifications", label: "Notifications & push" },
   { id: "offline", label: "Offline & PWA" },
-  { id: "themes", label: "Themes & customization" },
   { id: "spaces", label: "Spaces, roles & invites" },
   { id: "files-calls", label: "Files, media & calls" },
   { id: "security", label: "The security model" },
@@ -99,7 +98,7 @@ export function LearnScreen() {
             </h1>
             <p className="mt-5 font-sans text-[16px] leading-[1.6] text-ink-muted sm:text-[17px]">
               Kivo blends WhatsApp-style DMs and groups with Discord-style
-              communities — then goes further with themes, offline support, and
+              communities — then goes further with offline support, and
               calls. This page explains how everything works, one layer at a
               time, for curious users of any background. Prefer step-by-step
               instructions? See the{" "}
@@ -168,9 +167,7 @@ export function LearnScreen() {
               </ul>
               <p>
                 Everything updates live — messages, typing, online status, read
-                receipts — without refreshing. On top sits a deep customization
-                system: 10 switchable themes, a theme studio, per-Space
-                palettes, chat wallpapers, and bubble styles.
+                receipts — without refreshing.
               </p>
               <p>
                 It is a student full-stack project, built by one person to learn
@@ -188,7 +185,7 @@ export function LearnScreen() {
               <ul className="mt-4 grid gap-2">
                 <Bullet>
                   The <strong className="text-ink">frontend</strong> is the app
-                  itself — the screens, bubbles, and themes running in your
+                  itself — the screens and bubbles running in your
                   browser.
                 </Bullet>
                 <Bullet>
@@ -360,42 +357,6 @@ export function LearnScreen() {
                   back. Attachments still need a connection.
                 </Bullet>
               </ul>
-            </Section>
-
-            <Section id="themes" title="Themes & customization">
-              <p>
-                Every color in Kivo is a CSS variable token (canvas, surface,
-                ink, accent, hairline…). A theme is just one object of values
-                that restyles everything — no screen is ever repainted by hand,
-                which is why switching is instant and never reloads the page.
-              </p>
-              <ul className="mt-4 grid gap-2">
-                <Bullet>
-                  <strong className="text-ink">10 presets</strong> — six dark
-                  (Framer is the default near-black + blue) and four light.
-                </Bullet>
-                <Bullet>
-                  <strong className="text-ink">Theme studio</strong> — recolor
-                  any preset’s accent and canvas tone; saved to your account so
-                  your colors follow you across devices. Contrast is preserved
-                  automatically.
-                </Bullet>
-                <Bullet>
-                  <strong className="text-ink">Per-Space palettes</strong> — a
-                  Space’s owners can give it its own look that every member sees
-                  while viewing that Space’s channels.
-                </Bullet>
-                <Bullet>
-                  <strong className="text-ink">Chat look</strong> — wallpapers
-                  (dots, grid, lines, bubbles, wash) and bubble styles, resolved
-                  in a priority order: this conversation → its Space → your
-                  personal choice.
-                </Bullet>
-              </ul>
-              <p>
-                Even public profiles wear their owner’s theme colors for
-                visitors.
-              </p>
             </Section>
 
             <Section id="spaces" title="Spaces, roles & invites">
@@ -590,7 +551,7 @@ export function LearnScreen() {
 ├── frontend/    Next.js 16 web app (React 19, Tailwind v4)
 │   ├── app/         routes: / landing, /learn, /docs, /app chat…
 │   ├── components/  chat shell, bubbles, spaces, calls, ui…
-│   └── lib/         api client, themes, cache, socket, drafts…
+│   └── lib/         api client, cache, socket, drafts…
 ├── backend/     Express 5 + Socket.IO + Mongoose
 │   └── src/         modules/ (auth, messages, spaces…),
 │                    models/, middleware/, socket/
@@ -652,7 +613,7 @@ export function LearnScreen() {
    Backend → MongoDB, with the Socket.IO wire looping underneath.
    ─────────────────────────────────────────────────────────── */
 const FLOW_NODES = [
-  { title: "Your browser", tag: "React 19", desc: "Loads the app once — screens, themes, your session" },
+  { title: "Your browser", tag: "React 19", desc: "Loads the app once — screens, your session" },
   { title: "Next.js frontend", tag: "App Router", desc: "The Kivo app itself: panels, bubbles, settings" },
   { title: "Express backend", tag: "REST + rules", desc: "Checks identity, validates, applies the rules" },
   { title: "MongoDB", tag: "Atlas", desc: "The filing cabinet — users, messages, Spaces" },

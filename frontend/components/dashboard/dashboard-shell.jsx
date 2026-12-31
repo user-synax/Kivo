@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Palette,
   Search,
   Settings,
   Smile,
@@ -47,7 +46,6 @@ import { UserPanel } from "./user-panel";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { CallProvider } from "@/components/calls/call-provider";
 import { Avatar } from "./avatar";
-import { useTheme } from "@/components/theme-provider";
 import { StatusTab } from "@/components/status/status-tab";
 import { StatusCreateModal } from "@/components/status/status-create-modal";
 import { StatusViewer } from "@/components/status/status-viewer";
@@ -60,10 +58,6 @@ import {
 } from "@/lib/status";
 
 // Heavy panels/modals load on demand instead of in the first chat bundle.
-const AppearanceScreen = dynamic(
-  () => import("./appearance-screen").then((m) => m.AppearanceScreen),
-  { ssr: false },
-);
 const FriendsModal = dynamic(
   () => import("./friends-modal").then((m) => m.FriendsModal),
   { ssr: false },
@@ -556,7 +550,6 @@ function MobileProfileTab({ currentUser, onProfileUpdate, onBack }) {
 function MobileMenuTab({
   currentUser,
   onOpenProfile,
-  onOpenAppearance,
   onOpenSettings,
   onOpenSearch,
   onOpenEmojiFactory,
@@ -619,25 +612,6 @@ function MobileMenuTab({
               </span>
               <span className="block truncate text-[11px] leading-tight text-[var(--text-muted)]">
                 Messages, people & spaces
-              </span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenAppearance}
-            className="flex w-full items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3 text-left transition-colors duration-150 hover:bg-[var(--hover)]"
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--accent)]">
-              <Palette className="h-4 w-4" strokeWidth={1.8} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-medium leading-tight text-[var(--text-primary)]">
-                Appearance
-              </span>
-              <span className="block truncate text-[11px] leading-tight text-[var(--text-muted)]">
-                Theme, colors &amp; chat look — opens full screen
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
@@ -2609,7 +2583,6 @@ export function DashboardShell() {
                     <MobileMenuTab
                       currentUser={currentUser}
                       onOpenProfile={() => setMobileTab("profile")}
-                      onOpenAppearance={() => setMobileTab("appearance")}
                       onOpenSettings={() => setMobileTab("settings")}
                       onOpenSearch={() => setSearchOpen(true)}
                       onOpenEmojiFactory={() => setMobileTab("emoji-factory")}
@@ -2661,9 +2634,6 @@ export function DashboardShell() {
               </motion.div>
             )}
           </AnimatePresence>
-          {mobileTab === "appearance" && (
-            <AppearanceScreen onClose={() => setMobileTab("menu")} />
-          )}
           <FriendsModal
             open={showFriends}
             onClose={() => setShowFriends(false)}

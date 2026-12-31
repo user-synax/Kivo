@@ -36,7 +36,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { Avatar } from "@/components/dashboard/avatar";
 import { ProfileEditModal } from "@/components/dashboard/profile-edit-modal";
 import { FounderInviteCard, RichEmptyState } from "@/components/ui/empty-state";
-import { useTheme } from "@/components/theme-provider";
 import { useIsDesktop } from "@/lib/use-breakpoint";
 import { MovingBorder } from "@/components/velora/moving-border";
 import {
@@ -435,119 +434,6 @@ function ProfileNav({ currentUser, onEditProfile, collapsed }) {
         strokeWidth={1.6}
       />
     </button>
-  );
-}
-
-function ThemeSwitcher({ collapsed }) {
-  const { themeId, themes, setThemeId, accentColor } = useTheme();
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef(null);
-  const current = themes.find((t) => t.id === themeId) || themes[0];
-
-  useEffect(() => {
-    if (!open) return;
-    function onDoc(e) {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
-    }
-    function onKey(e) {
-      if (e.key === "Escape") setOpen(false);
-    }
-    document.addEventListener("mousedown", onDoc);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDoc);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  if (collapsed) {
-    return (
-      <div className="relative border-t border-[var(--border)] p-2">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label="Change theme"
-          className="kivo-focus mx-auto block size-8 rounded-full ring-1 ring-[var(--border)] transition-transform duration-200 ease-[${EASE}] hover:scale-105"
-          style={{ background: accentColor }}
-        />
-        {open && (
-          <div className="absolute bottom-full left-2 mb-2 w-44 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-1 shadow-xl">
-            {themes.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  setThemeId(t.id);
-                  setOpen(false);
-                }}
-                className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--hover)] ${
-                  t.id === themeId
-                    ? "text-[var(--text-primary)]"
-                    : "text-[var(--text-muted)]"
-                }`}
-              >
-                <span
-                  className="size-4 shrink-0 rounded-full ring-1 ring-[var(--border)]"
-                  style={{ background: t.swatch }}
-                />
-                <span className="flex-1 truncate">{t.label}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div ref={wrapRef} className="relative border-t border-[var(--border)] px-3 py-3">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Change theme"
-        className="kivo-focus flex w-full items-center gap-2 rounded-[var(--radius-inputs)] border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-2 text-[13px] text-[var(--text-primary)] transition-colors duration-200 ease-[${EASE}] hover:bg-[var(--hover)]"
-      >
-        <span
-          className="size-4 shrink-0 rounded-full ring-1 ring-[var(--border)]"
-          style={{ background: accentColor }}
-        />
-        <span className="flex-1 text-left">Theme</span>
-        <span className="text-[var(--text-muted)]">{current.label}</span>
-      </button>
-
-      {open && (
-        <div className="absolute bottom-full left-3 right-3 mb-2 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-1 shadow-xl">
-          {themes.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setThemeId(t.id);
-                setOpen(false);
-              }}
-              role="menuitemradio"
-              aria-checked={t.id === themeId}
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] transition-colors duration-150 hover:bg-[var(--hover)] ${
-                t.id === themeId
-                  ? "text-[var(--text-primary)]"
-                  : "text-[var(--text-muted)]"
-              }`}
-            >
-              <span
-                className="size-5 shrink-0 rounded-full ring-1 ring-[var(--border)]"
-                style={{ background: t.swatch }}
-              />
-              <span className="flex-1 truncate">{t.label}</span>
-              {t.id === themeId && (
-                <span className="size-2 shrink-0 rounded-full bg-[var(--accent)]" />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -969,10 +855,9 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Footer — theme + upgrade + profile (hidden on mobile; lives in Profile tab) */}
+      {/* Footer — upgrade + profile (hidden on mobile; lives in Profile tab) */}
       {isDesktop && (
         <>
-          <ThemeSwitcher collapsed={collapsed} />
           <UpgradeToProBadge currentUser={currentUser} collapsed={collapsed} />
           <ProfileNav
             currentUser={currentUser}

@@ -79,14 +79,12 @@ function publicUser(user) {
   };
 }
 
-// Flat appearance shape echoed to clients (colors + chat look). Every field is
+// Flat appearance shape echoed to clients (account colors). Every field is
 // null when unset so the client can fall back to its own defaults.
 function flatAppearance(a = {}) {
   return {
     accent: a.accent || null,
     tint: a.tint || null,
-    wallpaper: a.wallpaper || null,
-    bubbleStyle: a.bubbleStyle || null,
   };
 }
 
@@ -101,14 +99,6 @@ function mergeAppearance(existing = {}, incoming = {}) {
         : existing.accent ?? null,
     tint:
       incoming.tint !== undefined ? incoming.tint : existing.tint ?? null,
-    wallpaper:
-      incoming.wallpaper !== undefined
-        ? incoming.wallpaper
-        : existing.wallpaper ?? null,
-    bubbleStyle:
-      incoming.bubbleStyle !== undefined
-        ? incoming.bubbleStyle
-        : existing.bubbleStyle ?? null,
   };
 }
 
@@ -283,7 +273,7 @@ function publicProfile(user) {
     profileEffect: u.profileEffect || "none",
     usernameColor: isPlus ? u.usernameColor || null : null,
     isPlus,
-    // The owner's colors/look — public so their /u/username page can render
+    // The owner's colors — public so their /u/username page can render
     // in *their* theme (accent + canvas tint). Colors only; never plan/tier.
     appearance: flatAppearance(u.appearance),
     bio: u.bio || null,

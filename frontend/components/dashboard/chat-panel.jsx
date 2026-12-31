@@ -17,7 +17,6 @@ import {
   MessageSquareText,
   Mic,
   MoreVertical,
-  Palette,
   Paperclip,
   Phone,
   Pin,
@@ -59,13 +58,6 @@ const ChatMediaDrawer = dynamic(
     ),
   { ssr: false },
 );
-const ConversationLookModal = dynamic(
-  () =>
-    import("@/components/dashboard/conversation-look-modal").then(
-      (m) => m.ConversationLookModal,
-    ),
-  { ssr: false },
-);
 import { CallChip, parseCallChip } from "@/components/calls/call-chip";
 import { useCalls } from "@/components/calls/call-provider";
 import { UploadPreview } from "@/components/chat/attachments";
@@ -78,7 +70,6 @@ import { MentionAutocomplete } from "@/components/mentions/mention-autocomplete"
 import { PollCreateModal } from "@/components/polls/poll-create-modal";
 import { ProfileDrawer } from "@/components/profile/profile-drawer";
 import { useSocket } from "@/components/socket-provider";
-import { useTheme } from "@/components/theme-provider";
 import { RichEmptyState } from "@/components/ui/empty-state";
 import { apiDelete, apiGet, apiPatch, apiPost } from "@/lib/api";
 import { getSession } from "@/lib/auth";
@@ -96,9 +87,7 @@ import {
   participantAvatarName,
   participantName,
 } from "@/lib/chat";
-import { resolveChatLook, wallpaperCss } from "@/lib/chat-style";
 import { copyText, messageText } from "@/lib/clipboard";
-import { isPlusUser } from "@/lib/plus";
 import {
   getCustomEmojis,
   getMergedEmojis,
@@ -116,7 +105,6 @@ import {
   setOutboxStatus,
   subscribeOutbox,
 } from "@/lib/outbox";
-import { cssVarsForColors, customIsActive, derivePalette } from "@/lib/theme";
 import { useIsDesktop } from "@/lib/use-breakpoint";
 import { uploadSingleFileObject, useFileUpload } from "@/lib/use-file-upload";
 import { usernameColorClass, usernameColorStyle } from "@/lib/username-colors";
@@ -299,8 +287,7 @@ function EmptyState() {
   );
 }
 
-// Simple Telegram-style empty state for the Saved Messages self-chat. Renders
-// over the wallpaper (transparent so the cozy background shows through).
+// Simple Telegram-style empty state for the Saved Messages self-chat.
 function SavedSelfEmpty({ username }) {
   return (
     <div className="flex flex-col items-center px-6 py-14 text-center">
@@ -424,8 +411,7 @@ const MessageRows = React.memo(function MessageRows({
   customEmojiById,
 }) {
   const a = ctx.current;
-  const { userId, otherId, isGroup, isChannel, isDm, bubbleStyle } = a;
-  const isCozy = bubbleStyle === "cozy";
+  const { userId, otherId, isGroup, isChannel, isDm } = a;
 
   // Presence lookup from the onlineUsers prop (its identity change is what
   // triggers this list to re-render when peers come/go, refreshing rings).
@@ -507,38 +493,10 @@ const MessageRows = React.memo(function MessageRows({
     // Classic sender tag stays outside the row; cozy renders its own
     // avatar + name + time header inside the row instead.
     const showSender =
-      !isCozy && (isGroup || isChannel) && !grouped && !mine;
+      (isGroup || isChannel) && !grouped && !mine;
     const sAvatar = senderAvatar(m.senderId);
     const senderLabel = senderName(m.senderId);
     const senderUser = a.membersById[m.senderId] || null;
-    // Cozy row identity: member index first, session user as the fallback
-    // for own messages missing from the index.
-    const cozyUser =
-      senderUser ||
-      (mine
-        ? {
-            displayName: a.cozySelfLabel,
-            avatarStyle: a.cozySelfAvatarStyle,
-            avatarUrl: a.cozySelfAvatarUrl,
-            isPlus: a.cozySelfIsPlus,
-          }
-        : null);
-    const cozyLabel = senderUser
-      ? senderLabel
-      : mine
-        ? a.cozySelfLabel
-        : "Unknown";
-    const cozyAvatar = senderUser
-      ? sAvatar
-      : mine
-        ? {
-            avatarStyle: a.cozySelfAvatarStyle,
-            avatarUrl: a.cozySelfAvatarUrl,
-            isPlus: a.cozySelfIsPlus,
-          }
-        : { avatarStyle: null, avatarUrl: null, isPlus: false };
-    const cozyNameStyle = usernameColorStyle(cozyUser);
-    const cozyNameClass = usernameColorClass(cozyUser);
     const senderStyle = usernameColorStyle(senderUser);
     const senderPillClass = usernameColorClass(senderUser);
     const hasCopy = !m.isDeleted && Boolean(m.content || m.attachments?.length);
@@ -586,27 +544,8 @@ const MessageRows = React.memo(function MessageRows({
             </span>
           )}
           <div
-            className={`flex gap-2 ${isCozy ? "mr-auto w-full max-w-full flex-row self-start" : `w-fit max-w-[78%] ${mine ? "ml-auto flex-row-reverse self-end" : "mr-auto flex-row self-start"}`} items-end min-w-0 ${isCozy ? "" : "sm:max-w-[62%]"}`}
+            className={`flex gap-2 w-fit max-w-[78%] ${mine ? "ml-auto flex-row-reverse self-end" : "mr-auto flex-row self-start"} items-end min-w-0 sm:max-w-[62%]`}
           >
-            {isCozy ? (
-              grouped ? (
-                <span
-                  aria-hidden="true"
-                  className="w-9 shrink-0 sm:w-10"
-                />
-              ) : (
-                <span className="flex w-9 shrink-0 sm:w-10">
-                  <Avatar
-                    name={cozyLabel}
-                    avatarStyle={cozyAvatar.avatarStyle}
-                    url={cozyAvatar.avatarUrl}
-                    size="sm"
-                    shape="circle"
-                    isPlus={Boolean(cozyAvatar.isPlus)}
-                  />
-                </span>
-              )
-            ) : (
               <>
                 {(isGroup || isChannel) && !mine ? (
                   grouped ? (
@@ -639,40 +578,19 @@ const MessageRows = React.memo(function MessageRows({
                   </span>
                 ) : null}
               </>
-            )}
             <div
-              className={`flex min-w-0 flex-col max-w-full ${isCozy ? "w-full items-start" : `w-fit ${mine ? "ml-auto items-end" : "mr-auto items-start"}`}`}
+              className={`flex min-w-0 flex-col max-w-full w-fit ${mine ? "ml-auto items-end" : "mr-auto items-start"}`}
             >
-              {isCozy && !grouped && (
-                <span className="mb-0.5 flex min-w-0 items-baseline gap-2">
-                  <span
-                    style={cozyNameStyle}
-                    className={`truncate text-[13px] font-semibold ${cozyNameClass ? cozyNameClass : cozyNameStyle.color ? "" : "text-[var(--text-primary)]"}`}
-                  >
-                    {cozyLabel}
-                  </span>
-                  <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
-                    {formatTime(m.createdAt)}
-                  </span>
-                </span>
-              )}
               <SwipeToReply
                 enabled={isMobile && !selectMode}
                 onReply={() => a.handleReply(m)}
-                className={
-                  isCozy
-                    ? "w-full min-w-0"
-                    : mine
-                      ? "w-fit ml-auto min-w-0"
-                      : "w-full min-w-0"
-                }
+                className={mine ? "w-fit ml-auto min-w-0" : "w-full min-w-0"}
               >
                 <MessageBubble
                   message={m}
                   mine={mine}
                   showMeta={groupLast}
                   grouped={grouped}
-                  bubbleStyle={bubbleStyle}
                   isEditing={editingId === m.id}
                   editText={editText}
                   onEditTextChange={a.setEditText}
@@ -781,7 +699,7 @@ const MessageRows = React.memo(function MessageRows({
               type="button"
               onClick={() => a.openThread(m)}
               className={`kivo-focus mt-1 flex w-fit items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--hover)] ${
-                isCozy ? "self-start" : mine ? "self-end" : "self-start ml-8 sm:ml-9"
+                mine ? "self-end" : "self-start ml-8 sm:ml-9"
               }`}
             >
               <MessageSquareText className="h-3 w-3 shrink-0" aria-hidden />
@@ -921,7 +839,6 @@ export function ChatPanel({
   // multi-select mode.
   const [pinnedMessages, setPinnedMessages] = useState([]);
   const [pinBusyId, setPinBusyId] = useState(null);
-  const [lookOpen, setLookOpen] = useState(false);
   const [mediaOpen, setMediaOpen] = useState(false);
   // Ongoing-call Join pill (group late-join / rejoin after drop).
   const [ongoingCall, setOngoingCall] = useState(null);
@@ -1233,7 +1150,6 @@ export function ChatPanel({
     setSelectMode(false);
     setSelectedIds(new Set());
     setForwardOpen(false);
-    setLookOpen(false);
     setMediaOpen(false);
     setPollOpen(false);
     setPollVoteBusyId(null);
@@ -3344,10 +3260,6 @@ export function ChatPanel({
     return () => clearTimeout(t);
   }, [firstUnreadId, messages.length]);
 
-  // Per-Space palette needs the current theme colors; call this hook above the
-  // conditional return so the hook order never changes between renders.
-  const memberColors = useTheme().colors;
-
   if (!conversation) return <EmptyState />;
 
   const headerName = isSelf
@@ -3378,31 +3290,6 @@ export function ChatPanel({
           isPlus: other?.isPlus,
         };
 
-  // Per-Space palette: while a Space channel is open, scope the Space's colors
-  // to this panel. CSS custom properties cascade to descendants only, so the
-  // chat view takes on the Space's identity while the rest of the app (sidebar,
-  // lists) keeps the member's own theme.
-  const spaceAppearance = space?.appearance;
-  const spaceThemeVars =
-    isChannel && spaceAppearance && customIsActive(spaceAppearance)
-      ? cssVarsForColors(derivePalette(memberColors, spaceAppearance))
-      : undefined;
-
-  // Chat look: wallpaper + bubble style. In a Space channel the Space's own
-  // look wins per-field when it is set (a Space may pin "plain" to override
-  // members' wallpapers); otherwise the member's personal chat appearance
-  // applies (defaults: plain + rounded). Both values re-tint through CSS
-  // vars, so they compose with per-Space palettes automatically.
-  const chatLook = resolveChatLook({
-    conversationAppearance:
-      isChannel || isSelf || !conversation?.appearance
-        ? null
-        : conversation.appearance,
-    spaceAppearance: isChannel ? spaceAppearance : null,
-    personalAppearance: currentUser?.appearance,
-  });
-  const chatWallpaperCss = wallpaperCss(chatLook.wallpaper);
-
   const pinPreview = (pm) => {
     if (pm.content) {
       const flat = pm.content.replace(/\s+/g, " ").trim();
@@ -3424,11 +3311,6 @@ export function ChatPanel({
   // Fresh handlers + per-conversation context for <MessageRows>. Mutated in
   // place on every render so the memo boundary sees a stable prop identity
   // while rows always call the latest closures when they do re-render.
-  // Cozy (Discord-style) identity fallback: the member index usually holds
-  // every participant, but when it doesn't (e.g. own messages in some DMs)
-  // the session user fills the name/avatar for the cozy row header.
-  const cozySelfLabel =
-    currentUser?.displayName || currentUser?.username || "You";
   rowsCtx.current = {
     userId,
     otherId,
@@ -3437,11 +3319,6 @@ export function ChatPanel({
     isChannel,
     isDm,
     membersById,
-    bubbleStyle: chatLook.bubbleStyle,
-    cozySelfLabel,
-    cozySelfAvatarStyle: currentUser?.avatarStyle || null,
-    cozySelfAvatarUrl: currentUser?.avatarUrl || null,
-    cozySelfIsPlus: isPlusUser(currentUser),
     participants: conversation?.participants || [],
     viewerId: isChannel ? undefined : userId,
     isBlockedByMe,
@@ -3473,20 +3350,7 @@ export function ChatPanel({
   };
 
   return (
-    <div
-      className={`relative isolate flex h-full min-w-0 flex-col overflow-hidden bg-[var(--bg-base)] kivo-bubbles-${chatLook.bubbleStyle}`}
-      style={spaceThemeVars}
-    >
-      {/* Wallpaper layer — sits under every opaque surface (header,
-                pinned banner, composer) and shows through the transparent
-                message list, fixed while messages scroll. */}
-      {convId && chatWallpaperCss && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0"
-          style={chatWallpaperCss}
-        />
-      )}
+    <div className="relative isolate flex h-full min-w-0 flex-col overflow-hidden bg-[var(--bg-base)]">
       {/* Header — floating glass card on desktop, classic bar on mobile
           (mobile keeps sticky + bg when keyboard opens) */}
       <div className="relative z-10 flex h-14 shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--bg-base)] px-4 max-md:sticky max-md:top-0 max-md:z-30 max-md:shrink-0 max-md:gap-2 max-md:px-3 md:absolute md:inset-x-4 md:top-3 md:z-30 md:rounded-2xl md:border md:bg-[var(--bg-elevated)]/70 md:px-3 md:shadow-lg md:backdrop-blur-xl md:supports-[backdrop-filter]:bg-[var(--bg-elevated)]/60">
@@ -3578,16 +3442,6 @@ export function ChatPanel({
               </button>
             </>
           )}
-        {conversation && !isChannel && !isSelf && (
-          <button
-            type="button"
-            onClick={() => setLookOpen(true)}
-            aria-label="Chat look"
-            className="max-md:hidden flex size-9 items-center justify-center rounded-nav border border-[var(--border)] text-[var(--text-muted)] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--hover)] hover:text-[var(--text-primary)]"
-          >
-            <Palette className="h-5 w-5" />
-          </button>
-        )}
         {conversation && (
           <button
             type="button"
@@ -3685,19 +3539,6 @@ export function ChatPanel({
                       className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--hover)]"
                     >
                       <User className="h-4 w-4" /> Profile
-                    </button>
-                  )}
-                  {!isChannel && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setShowMore(false);
-                        setLookOpen(true);
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-[var(--text-primary)] hover:bg-[var(--hover)]"
-                    >
-                      <Palette className="h-4 w-4" /> Chat look
                     </button>
                   )}
                   <button
@@ -4895,19 +4736,6 @@ export function ChatPanel({
             scrollToMessageId(id);
           }}
           isMobile={isMobile}
-        />
-      )}
-
-      {/* Shared chat look editor (DM/group wallpaper + bubble style) */}
-      {lookOpen && conversation && !isChannel && (
-        <ConversationLookModal
-          conversation={conversation}
-          onClose={() => setLookOpen(false)}
-          onSaved={(updated) => {
-            setLookOpen(false);
-            if (onConversationUpdate && updated?.id)
-              onConversationUpdate(updated);
-          }}
         />
       )}
 

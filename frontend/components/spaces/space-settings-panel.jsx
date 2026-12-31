@@ -13,7 +13,6 @@ import {
 import { BANNER_OPTIONS } from "@/lib/banners";
 import { SPACE_CATEGORIES } from "@/lib/space-categories";
 import { apiPostForm } from "@/lib/api";
-import { SpacePaletteSection } from "./space-palette-section";
 import { SpacePrivacySection } from "./space-privacy-section";
 import { SpaceEmojiSection } from "./space-emoji-section";
 
@@ -153,8 +152,6 @@ export function SpaceSettingsPanel({ space, onClose, onUpdated, onDeleted, onLef
         )}
 
         {error && <p className="rounded-lg border border-[var(--border)] bg-[var(--bg-base)] px-3 py-2 text-[12px] text-[var(--text-muted)]">{error}</p>}
-
-        <SpacePaletteSection space={space} onUpdated={onUpdated} canEdit={canEdit} />
 
         <SpacePrivacySection space={space} onUpdated={onUpdated} canEdit={canEdit} />
 

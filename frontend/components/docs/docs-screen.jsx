@@ -18,7 +18,7 @@ const TOC = [
   { id: "attachments", label: "File & image attachments" },
   { id: "groups", label: "Group chats" },
   { id: "spaces", label: "Spaces & channels" },
-  { id: "profile", label: "Profile & themes" },
+  { id: "profile", label: "Profile" },
   { id: "notifications", label: "Notifications & install" },
   { id: "keyboard", label: "Keyboard shortcuts" },
   { id: "calls", label: "Voice & video calls" },
@@ -611,17 +611,6 @@ export function DocsScreen() {
                 can rejoin from Discover (public Spaces) or a fresh invite
                 (private Spaces).
               </p>
-              <h3 className="doc-h3">Space look</h3>
-              <p>
-                Owners and admins can give a Space its own look (Space
-                settings → Space look, with a live mini chat preview): an
-                accent and canvas tone, a chat wallpaper (pattern behind
-                messages), and a bubble style. Everyone sees those while
-                viewing the Space's channels; the rest of the app keeps their
-                own theme. Each control can also stay on "Member's own" so it
-                follows each member's personal choice. Reset to default
-                returns to personal themes.
-              </p>
               <h3 className="doc-h3">Channel types</h3>
               <ul className="mt-3 flex flex-col gap-2">
                 <Bullet>
@@ -642,7 +631,7 @@ export function DocsScreen() {
               </p>
             </Section>
 
-            <Section id="profile" title="Profile & themes">
+            <Section id="profile" title="Profile">
               <p>
                 Click your avatar in the icon rail (or open Menu → Profile on
                 mobile) to edit your profile. Appearance lives on its own
@@ -668,41 +657,6 @@ export function DocsScreen() {
               <p>
                 Email cannot be changed here. Full profile at /app/profile
                 also has Log out.
-              </p>
-              <h3 className="doc-h3">Themes</h3>
-              <p>
-                Open Settings → Appearance and pick a palette. Switching is
-                live — no reload. Your base-theme choice is saved in this
-                browser. Ten themes: six dark and four light.
-              </p>
-              <ul className="mt-3 flex flex-col gap-2">
-                <Bullet>Framer — default near-black, blue accent</Bullet>
-                <Bullet>Midnight — deep navy · Graphite — cool slate</Bullet>
-                <Bullet>Espresso — warm brown · Pine — forest green</Bullet>
-                <Bullet>Plum — moody aubergine</Bullet>
-                <Bullet>Porcelain — neutral off-white · Linen — warm cream</Bullet>
-                <Bullet>Mist — cool blue-gray · Sage — soft green</Bullet>
-              </ul>
-              <h3 className="doc-h3">Theme studio (custom colors)</h3>
-              <p>
-                Below the palette in Settings → Appearance is the theme
-                studio: recolor the active theme's accent (links, buttons,
-                badges) and wash its canvas with a tone. Changes apply live as
-                you click, and Save to my account syncs them to your profile —
-                you keep your colors on every device. Contrast is preserved
-                automatically: only surface hues change, never ink lightness.
-                Remove my colors returns you to the theme's own palette.
-              </p>
-              <h3 className="doc-h3">Chat look (wallpaper & bubble style)</h3>
-              <p>
-                On the Appearance page → Chat look you can style the chat
-                surface for your DMs and groups: a wallpaper behind messages
-                (Plain, Dots, Grid, Lines, Bubbles, or an accent Wash — the
-                pattern re-tints for dark/light themes automatically) and a
-                bubble style (Rounded, Pill, Squared, or Outlined (mine),
-                which turns your own messages into accent-outlined bubbles).
-                Saved to your account like colors. Spaces can set their own
-                look for their channels in Space settings.
               </p>
             </Section>
 

@@ -88,8 +88,6 @@ async function toPublicSpace(space, userId) {
     appearance: {
       accent: obj.appearance?.accent || null,
       tint: obj.appearance?.tint || null,
-      wallpaper: obj.appearance?.wallpaper || null,
-      bubbleStyle: obj.appearance?.bubbleStyle || null,
     },
     owner: obj.owner.toString(),
     members,
@@ -258,8 +256,6 @@ export async function listSpaces({ userId }) {
       appearance: {
         accent: s.appearance?.accent || null,
         tint: s.appearance?.tint || null,
-        wallpaper: s.appearance?.wallpaper || null,
-        bubbleStyle: s.appearance?.bubbleStyle || null,
       },
       owner: s.owner.toString(),
       members,
@@ -336,14 +332,6 @@ export async function updateSpace({ spaceId, userId, data, avatar }) {
         data.appearance?.tint !== undefined
           ? data.appearance.tint
           : space.appearance?.tint ?? null,
-      wallpaper:
-        data.appearance?.wallpaper !== undefined
-          ? data.appearance.wallpaper
-          : space.appearance?.wallpaper ?? null,
-      bubbleStyle:
-        data.appearance?.bubbleStyle !== undefined
-          ? data.appearance.bubbleStyle
-          : space.appearance?.bubbleStyle ?? null,
     };
   }
   if (data.visibility !== undefined) update.visibility = data.visibility;

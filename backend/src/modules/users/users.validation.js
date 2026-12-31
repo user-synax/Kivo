@@ -145,10 +145,8 @@ export const updateMeSchema = z.object({
     .transform((v) => (v === "" ? null : v)),
   showBadge: z.boolean().optional(),
 
-  // Per-user appearance customization (theme studio + chat look). Colors are
-  // optional 6-digit hex codes; wallpaper/bubbleStyle are enum ids; a null
-  // value (or null object) clears the customization and falls back to the
-  // preset theme's own values.
+  // Per-user appearance customization. Colors are optional 6-digit hex
+  // codes; a null value (or null object) clears the customization.
   appearance: z
     .object({
       accent: z
@@ -159,14 +157,6 @@ export const updateMeSchema = z.object({
       tint: z
         .string()
         .regex(/^#[0-9a-fA-F]{6}$/, "Color must be a 6-digit hex code (e.g. #ff5500)")
-        .nullable()
-        .optional(),
-      wallpaper: z
-        .enum(["none", "dots", "grid", "diagonal", "bubbles", "wash"])
-        .nullable()
-        .optional(),
-      bubbleStyle: z
-        .enum(["rounded", "pill", "squared", "outline", "cozy", "telegram", "imessage"])
         .nullable()
         .optional(),
     })

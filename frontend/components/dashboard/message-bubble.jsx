@@ -654,7 +654,6 @@ export function MessageBubble({
   mine,
   showMeta = true,
   grouped = false,
-  bubbleStyle = "rounded",
   isEditing = false,
   editText = "",
   onEditTextChange,
@@ -946,14 +945,6 @@ export function MessageBubble({
   const bubbleVariant =
     variant ?? (isBig ? "ghost" : mine ? "default" : "secondary");
 
-  const cozy = bubbleStyle === "cozy";
-  const isTelegram = bubbleStyle === "telegram";
-  const isIMessage = bubbleStyle === "imessage";
-  // Telegram tucks time + ticks inside the bubble (absolute corner meta), so
-  // the row below only survives for send-state text and card messages.
-  const telegramInline =
-    isTelegram && !isCardType && !isBig && !receiptInFlight && !isEditing && !deleted;
-
   // Customs available for the "More reactions" section (up to 48).
   const customReactionList =
     customEmojiById && customEmojiById.size > 0
@@ -965,7 +956,7 @@ export function MessageBubble({
       <ContextMenuTrigger disabled={deleted || isEditing || selectMode}>
         <Bubble
           variant={bubbleVariant}
-          align={mine && !cozy ? "end" : "start"}
+          align={mine ? "end" : "start"}
           className={cn(
             "group/bubble relative transition-transform will-change-transform select-text touch-manipulation",
             pressing && !selectMode && "scale-[0.98]",
@@ -1137,12 +1128,6 @@ export function MessageBubble({
             )}
             {/* Telegram corner meta — time + ticks tucked inside the bubble's
                 reserved bottom-right corner. Inherits the bubble text color. */}
-            {showMeta && telegramInline && (
-              <span className="absolute bottom-1.5 right-2.5 inline-flex items-center gap-1 text-[11px] text-current opacity-70">
-                <span>{formatTime(message.createdAt)}</span>
-                {renderTicks(true)}
-              </span>
-            )}
           </BubbleContent>
 
           <AnimatePresence>
@@ -1358,7 +1343,7 @@ export function MessageBubble({
           <div
             className={cn(
               "mt-1 flex max-w-[78%] flex-wrap gap-1",
-              mine && !cozy ? "justify-end" : "justify-start",
+              mine ? "justify-end" : "justify-start",
             )}
           >
             {Object.entries(
@@ -1403,19 +1388,15 @@ export function MessageBubble({
           </div>
         )}
 
-      {/* Meta: time + receipt + failed retry (rendered once per group).
-          Cozy shows the time next to the sender name instead, so only the
-          ticks / retry affordances stay down here. Telegram tucks the whole
-          meta inside the bubble, so this row only survives for send-state
-          text and card messages. */}
-      {showMeta && !telegramInline && (
+      {/* Meta: time + receipt + failed retry (rendered once per group). */}
+      {showMeta && (
         <div
           className={cn(
             "mt-1 flex w-fit items-center gap-1.5 px-1 text-[11px] text-[var(--text-muted)]",
-            mine && !cozy ? "self-end" : "self-start",
+            mine ? "self-end" : "self-start",
           )}
         >
-          {!cozy && <span>{formatTime(message.createdAt)}</span>}
+          <span>{formatTime(message.createdAt)}</span>
           {message.isEdited && (
             <button
               type="button"

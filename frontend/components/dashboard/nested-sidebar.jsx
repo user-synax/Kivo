@@ -17,7 +17,6 @@ import {
   Megaphone,
   Menu,
   MessageCircle,
-  Palette,
   Pin,
   PinOff,
   Plus,
@@ -38,7 +37,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/dashboard/avatar";
 import { ProfileEditModal } from "@/components/dashboard/profile-edit-modal";
-import { AppearanceScreen } from "@/components/dashboard/appearance-screen";
 import { SettingsPanel } from "@/components/dashboard/settings-panel";
 import { FounderInviteCard, RichEmptyState } from "@/components/ui/empty-state";
 import { StatusRing } from "@/components/status/status-ring";
@@ -715,7 +713,6 @@ export function NestedSidebar({
 }) {
   const reduce = useReducedMotion();
   const [activeTab, setActiveTab] = useState("chats");
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -811,7 +808,6 @@ export function NestedSidebar({
       : []),
     { id: "emoji-factory", label: "Emoji Factory", hint: "Create personal emoji", icon: Smile, action: () => setActiveTab("emoji-factory"), active: activeTab === "emoji-factory" },
     { id: "settings", label: "Settings", hint: "Badge, privacy & notifications", icon: Settings, action: () => setActiveTab("settings"), active: activeTab === "settings" },
-    { id: "appearance", label: "Appearance", hint: "Theme, colors & chat look", icon: Palette, action: () => setAppearanceOpen(true) },
     {
       id: "profile",
       label: profileLabel,
@@ -1121,9 +1117,6 @@ export function NestedSidebar({
         onSaved={() => onProfileUpdate?.()}
       />
 
-      {appearanceOpen && (
-        <AppearanceScreen onClose={() => setAppearanceOpen(false)} />
-      )}
     </div>
   );
 }

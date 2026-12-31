@@ -45,7 +45,7 @@ export function profileSkinVars(colors) {
 
 // Resolve a user's full visual identity: their stored appearance (accent +
 // canvas tint from the account) layered over their active preset theme.
-// appearance.shape is { accent, tint, wallpaper?, bubbleStyle? } — exactly the
+// appearance.shape is { accent, tint } — exactly the
 // shape the backend serializes. Visitors without an owner appearance get null,
 // meaning the default :root palette applies untouched.
 export function ownerSkin(appearance) {
