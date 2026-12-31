@@ -622,16 +622,6 @@ const SOUND_CATEGORY_DEFS = [
     label: "Friend Requests",
     hint: "Incoming requests and acceptances",
   },
-  {
-    key: "gameResults",
-    label: "Game Results",
-    hint: "Clicks, countdown, join, win and lose sounds in the arena",
-  },
-  {
-    key: "arenaMusic",
-    label: "Arena Music",
-    hint: "Soft synth loop while you're in /games",
-  },
 ];
 
 function SoundsSection() {

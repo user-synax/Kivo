@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Gamepad2,
   Hash,
   Info,
   Layers,
@@ -47,9 +46,7 @@ import { StatusRing } from "@/components/status/status-ring";
 import { EmojiFactoryPanel } from "@/components/emoji-factory-panel";
 import { NearbyScreen } from "@/components/dashboard/nearby-screen";
 import { clearSession, getToken } from "@/lib/auth";
-import { markArenaEntry } from "@/lib/games";
 import { isPlusUser } from "@/lib/plus";
-import { playClick } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import {
   ContextMenu,
@@ -816,17 +813,6 @@ export function NestedSidebar({
       ? [{ id: "discover", label: "Discover Spaces", hint: "Find and join public communities", icon: Compass, action: onDiscoverSpaces }]
       : []),
     { id: "nearby", label: "Nearby users", hint: "Discover people near you", icon: MapPin, action: () => setNearbyOpen(true) },
-    {
-      id: "games",
-      label: "Kivo Games",
-      hint: "Play a Typing Race with someone",
-      icon: Gamepad2,
-      action: () => {
-        markArenaEntry();
-        playClick();
-        router.push("/games");
-      },
-    },
     { id: "emoji-factory", label: "Emoji Factory", hint: "Create personal emoji", icon: Smile, action: () => setActiveTab("emoji-factory"), active: activeTab === "emoji-factory" },
     { id: "settings", label: "Settings", hint: "Badge, privacy & notifications", icon: Settings, action: () => setActiveTab("settings"), active: activeTab === "settings" },
     { id: "appearance", label: "Appearance", hint: "Theme, colors & chat look", icon: Palette, action: () => setAppearanceOpen(true) },

@@ -64,7 +64,6 @@ import { cn } from "@/lib/utils";
 import { AttachmentBubble } from "@/components/chat/attachments";
 import { LinkPreview } from "@/components/chat/link-preview";
 import { Avatar } from "@/components/dashboard/avatar";
-import { GameChip } from "@/components/games/game-chip";
 import { MentionToken } from "@/components/mentions/mention-token";
 import { PollCard } from "@/components/polls/poll-card";
 import {
@@ -732,7 +731,6 @@ export function MessageBubble({
     !deleted &&
     !isEditing &&
     message?.type !== "poll" &&
-    message?.type !== "game" &&
     message?.type !== "system" &&
     Boolean(message?.content?.trim());
   const runTranslate = useCallback(
@@ -884,7 +882,7 @@ export function MessageBubble({
     };
   }, []);
 
-  const isPollForLike = message.type === "poll" || message.type === "game";
+  const isPollForLike = message.type === "poll";
   const triggerLike = useCallback(() => {
     if (deleted || isEditing || selectMode || isPollForLike) return;
     const now = Date.now();
@@ -959,10 +957,9 @@ export function MessageBubble({
 
   // Polls never render big emoji or link previews
   const isPoll = message.type === "poll" && !!message.poll;
-  const isGame = message.type === "game" && !!message.game;
-  // Card messages (polls + games) are interactive widgets: they opt out of the
+  // Card messages (polls) are interactive widgets: they opt out of the
   // text-message affordances (copy/forward/thread/translate/big-emoji).
-  const isCardType = isPoll || isGame;
+  const isCardType = isPoll;
   // WhatsApp-style big emoji: 1-3 emoji, no text/attachments/quote/forward.
   // Renders chromeless (ghost) at large size instead of inside a bubble.
   const bigEmojiCount =
@@ -1137,8 +1134,6 @@ export function MessageBubble({
                 searchQuery={searchQuery}
                 isActiveSearch={isActiveSearch}
               />
-            ) : isGame ? (
-              <GameChip game={message.game} viewerId={viewerId} />
             ) : (
               <>
                 {message.forwardedFromName && (

@@ -2,7 +2,6 @@
 
 import {
   CircleDashed,
-  Gamepad2,
   Layers,
   LogOut,
   MapPin,
@@ -15,9 +14,7 @@ import {
 import { useRouter } from "next/navigation";
 import { Avatar } from "@/components/dashboard/avatar";
 import { clearSession, getToken } from "@/lib/auth";
-import { markArenaEntry } from "@/lib/games";
 import { isPlusUser } from "@/lib/plus";
-import { playClick } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 const RAIL_ITEMS = [
@@ -26,9 +23,6 @@ const RAIL_ITEMS = [
   { id: "status", label: "Status", icon: CircleDashed },
   { id: "groups", label: "Groups", icon: Users },
   { id: "spaces", label: "Spaces", icon: Layers },
-  // Games lives on its own route (/games) rather than a shell tab — the arena is
-  // a full-screen surface with its own provider shell.
-  { id: "games", label: "Games", icon: Gamepad2, route: "/games" },
   { id: "emoji-factory", label: "Emoji Factory", icon: Smile },
   { id: "settings", label: "Settings", icon: Settings },
 ];
@@ -77,16 +71,7 @@ export function IconRail({
                 type="button"
                 aria-label={item.label}
                 aria-current={isActive ? "page" : undefined}
-                onClick={() => {
-                  if (item.route) {
-                    // Games gets the welcome-gate transition on arrival.
-                    if (item.id === "games") markArenaEntry();
-                    playClick();
-                    router.push(item.route);
-                  } else {
-                    onTabChange?.(item.id);
-                  }
-                }}
+                onClick={() => onTabChange?.(item.id)}
                 className={cn(
                   "relative flex size-12 min-h-12 min-w-12 hover:cursor-pointer items-center justify-center rounded-xl transition-colors duration-200",
                   isActive

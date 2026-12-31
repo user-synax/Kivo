@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
-  Gamepad2,
   MapPin,
   Palette,
   Search,
@@ -32,7 +31,6 @@ import { NestedSidebar } from "./nested-sidebar";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { NotificationCenter } from "@/components/notifications/notification-center";
 import { requestPermission, subscribe, syncSubscription } from "@/lib/push";
-import { markArenaEntry } from "@/lib/games";
 import { playCue, playMessageReceived } from "@/lib/sound";
 import {
   getCachedConversations,
@@ -681,28 +679,6 @@ function MobileMenuTab({
               </span>
               <span className="block truncate text-[11px] leading-tight text-[var(--text-muted)]">
                 Discover people near you — distance only
-              </span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              markArenaEntry();
-              router.push("/games");
-            }}
-            className="flex w-full items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-3 text-left transition-colors duration-150 hover:bg-[var(--hover)]"
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
-              <Gamepad2 className="h-4 w-4" strokeWidth={1.8} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[13px] font-medium leading-tight text-[var(--text-primary)]">
-                Kivo Games
-              </span>
-              <span className="block truncate text-[11px] leading-tight text-[var(--text-muted)]">
-                Play a Typing Race with someone
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
